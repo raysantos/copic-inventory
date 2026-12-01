@@ -39,8 +39,9 @@ Each marker is an object:
 ## Shopping list logic
 - Ink refills: every marker with `ink` set to low or dry gets one bottle of Copic Various Ink, 12 ml.
 - Brush nibs: markers with `brush` set to worn or broken, excluding Classic markers, are counted and rounded up to Super Brush 3-packs.
-- Fine nibs (Sketch only) are mentioned in a note but not included in the total.
-- Prices live in `PRICES`. They're Jerry's Artarama prices as of Dec 2026: ink $5.39, Super Brush 3-pack $5.83, fine 3-pack $5.95. Links go to Jerry's search.
+- "Other nibs" section: markers with `chisel` worn get a Medium Broad 10-pack row (no price, not in total); markers set to fine get a Sketch fine-nib 3-pack row (not in total).
+- Prices live in `PRICES`. They're Jerry's Artarama prices as of Dec 2026: ink $5.39, Super Brush 3-pack $5.83, fine 3-pack $5.95.
+- "Buy ↗" links go to Jerry's product pages from `SHOP`: one Various Ink page per seed code (slugs have Jerry's IDs, so they can't be guessed), the nib packs, and 100 Black. Codes not in `SHOP.ink` fall back to a Jerry's search. When adding a marker outside the seed, add its ink slug to `SHOP.ink`.
 
 ## Ideas not built yet
 - A sort toggle: by code (current), light to dark within each family, or by hue (one rainbow strip, useful for picking blending groups).

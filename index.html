@@ -292,6 +292,25 @@ const OPTIONS = {
   chisel: [["chisel","Chisel"],["worn","Chisel (worn)"],["fine","Fine nib"]]
 };
 const PRICES = { ink: 5.39, superBrush: 5.83, fine: 5.95 }; // per 12ml bottle / per 3-pack — Dec 2026
+// Jerry's Artarama product pages (Dec 2026). Codes not listed here fall back to a Jerry's search.
+const JERRYS = "https://www.jerrysartarama.com/";
+const SHOP = {
+  superBrush: JERRYS + "copic-sketch-ciao-nibs-super-brush-tip-pack-3",
+  mediumBroad: JERRYS + "copic-sketch-ciao-nibs-medium-broad-tip-pack-10",
+  fine: JERRYS + "copic-sketch-nibs-fine-tip-pack-3",
+  marker: { "100": "copic-sketch-marker-100-black-80121" },
+  ink: Object.fromEntries(("0:0-colorless-blender-v33935 100:100-black-v33896 B00:b00-frost-blue-v33990 B0000:b0000-pale-celestine-v34094 " +
+    "B04:b04-tahitian-blue-v34180 B24:b24-sky-v34164 B28:b28-royal-blue-v34151 B29:b29-ultramarine-v34198 BG10:bg10-cool-shadow-v33948 " +
+    "BG13:bg13-mint-green-v34064 BG72:bg72-ice-ocean-v34013 BG78:bg78-bronze-v33906 E00:e00-cotton-pearl-v33953 E000:e000-pale-fruit-pink-v34097 " +
+    "E11:e11-bareley-beige-v33891 E15:e15-dark-suntan-v33963 E18:e18-copper-v33949 E29:e29-burnt-umber-v33909 E93:e93-tea-rose-v34182 " +
+    "G02:g02-spectrum-green-v34174 G09:g09-veronese-green-v34201 G28:g28-ocean-green-v34086 N0:n0-neutral-gray-0-v34070 N1:n1-neutral-gray-1-v34071 " +
+    "N2:n2-neutral-gray-2-v34072 N4:n4-neutral-gray-4-v34074 N6:n6-neutral-gray-6-v34076 N8:n8-neutral-gray-8-v34078 R01:r01-pink-vanilla-v34128 " +
+    "R29:r29-lipstick-red-v34045 R43:r43-bougainvillaea-v33902 R46:r46-strong-red-v34178 RV10:rv10-pale-pink-v34107 RV13:rv13-tender-pink-v34184 " +
+    "RV69:rv69-peony-v34121 V04:v04-lilac-v34039 V05:v05-azalea-v33887 V09:v09-violet-v34203 Y0000:y0000-yellow-fluorite-v34222 " +
+    "Y13:y13-lemon-yellow-v34023 Y15:y15-cadmium-yellow-v33914 Y19:y19-napoli-yellow-v34069 YG41:yg41-pale-yellow-green-v34113 " +
+    "YG45:yg45-cobalt-green-v33933 YR61:yr61-spring-orange-v34176 YR68:yr68-orange-v34089")
+    .split(" ").map(s => { const [c, slug] = s.split(":"); return [c, "copic-various-ink-12ml-refill-" + slug]; }))
+};
 const FAMILY_NAMES = { "0":"Blender", B:"Blue", BG:"Blue Green", BV:"Blue Violet", C:"Cool Gray", E:"Earth", FBG:"Fluorescent", G:"Green",
   N:"Neutral Gray", "100":"Black", "110":"Special Black", R:"Red", RV:"Red Violet", T:"Toner Gray", V:"Violet", W:"Warm Gray", Y:"Yellow", YG:"Yellow Green", YR:"Yellow Red" };
 // The Copic Sketch sets Ray bought, contents per copic.jp/en/product/sketch-set (Dec 2026).
@@ -478,9 +497,10 @@ function renderShop() {
   const fineWanted = markers.filter(m => m.chisel === "fine" && m.type === "Sketch").length;
   const inkCost = inkList.length * PRICES.ink, brushCost = brushPacks * PRICES.superBrush;
   const missingList = markers.filter(isMissing).sort(cmp);
+  const chiselList = markers.filter(m => !isMissing(m) && m.chisel === "worn" && m.type !== "Classic").sort(cmp);
   const el = document.getElementById("shop");
 
-  if (!inkList.length && !brushCount && !missingList.length) {
+  if (!inkList.length && !brushCount && !missingList.length && !chiselList.length && !fineWanted) {
     el.innerHTML = `<div class="empty">Nothing to buy. Tap a marker and mark its ink or brush nib to build your list.</div>`;
     return;
   }
@@ -489,27 +509,38 @@ function renderShop() {
     html += `<h3 class="section-title">Replace missing markers</h3><div class="list">` +
       missingList.map(m => `<div class="row"><div class="sw" style="background:${esc(m.hex)}"></div>
         <div class="what"><b>${esc(m.code)} ${esc(m.name)}</b><span>Copic ${esc(m.type || "Sketch")}${setOf(m.code) ? ` · from ${esc(setOf(m.code))}` : ""}</span></div>
-        <a href="${jerrys("Copic " + (m.type || "Sketch") + " " + m.code)}" target="_blank" rel="noopener">Jerry's ↗</a>
+        <a href="${SHOP.marker[m.code] && (m.type || "Sketch") === "Sketch" ? JERRYS + SHOP.marker[m.code] : jerrys("Copic " + (m.type || "Sketch") + " " + m.code)}" target="_blank" rel="noopener">Buy ↗</a>
         <span class="price">—</span></div>`).join("") + `</div>`;
   }
   if (inkList.length) {
     html += `<h3 class="section-title">Various Ink refills (12 ml)</h3><div class="list">` +
       inkList.map(m => `<div class="row"><div class="sw" style="background:${esc(m.hex)}"></div>
         <div class="what"><b>${esc(m.code)} ${esc(m.name)}</b><span>${m.ink === "dry" ? "Dry" : "Low"}${m.qty > 1 ? ` · you have ${m.qty}` : ""}</span></div>
-        <a href="${jerrys("Copic Various Ink " + m.code)}" target="_blank" rel="noopener">Jerry's ↗</a>
+        <a href="${SHOP.ink[m.code] ? JERRYS + SHOP.ink[m.code] : jerrys("Copic Various Ink " + m.code)}" target="_blank" rel="noopener">Buy ↗</a>
         <span class="price">${money(PRICES.ink)}</span></div>`).join("") + `</div>`;
   }
   if (brushCount) {
     html += `<h3 class="section-title">Super Brush replacement nibs</h3><div class="list">
       <div class="row"><div class="sw" style="background:var(--surface-2)"></div>
         <div class="what"><b>${brushPacks} pack${brushPacks > 1 ? "s" : ""} of 3</b><span>${brushCount} marker${brushCount > 1 ? "s need" : " needs"} a new brush nib (Sketch &amp; Ciao fit)</span></div>
-        <a href="${jerrys("Copic Super Brush nib")}" target="_blank" rel="noopener">Jerry's ↗</a>
+        <a href="${SHOP.superBrush}" target="_blank" rel="noopener">Buy ↗</a>
         <span class="price">${money(brushCost)}</span></div></div>`;
+  }
+  if (chiselList.length || fineWanted) {
+    html += `<h3 class="section-title">Other nibs</h3><div class="list">` +
+      (chiselList.length ? `<div class="row"><div class="sw" style="background:var(--surface-2)"></div>
+        <div class="what"><b>Medium Broad (chisel) nibs, pack of 10</b><span>${chiselList.map(m => esc(m.code)).join(", ")}</span></div>
+        <a href="${SHOP.mediumBroad}" target="_blank" rel="noopener">Buy ↗</a>
+        <span class="price">—</span></div>` : "") +
+      (fineWanted ? `<div class="row"><div class="sw" style="background:var(--surface-2)"></div>
+        <div class="what"><b>Sketch fine nibs, pack of 3</b><span>${fineWanted} marker${fineWanted > 1 ? "s" : ""} marked for a fine nib</span></div>
+        <a href="${SHOP.fine}" target="_blank" rel="noopener">Buy ↗</a>
+        <span class="price">${money(PRICES.fine)}</span></div>` : "") + `</div>`;
   }
   html += (inkCost + brushCost ? `<div class="list" style="margin-top:14px"><div class="total"><span>Estimated total</span><span>${money(inkCost + brushCost)}</span></div></div>` : "") + `
     <p class="note">Prices are Jerry's Artarama, Dec 2026, before shipping. Ink ships UPS ground with a one-time hazmat fee, so order everything at once.
-    ${missingList.length ? `Replacement markers aren't in the total; check the price at Jerry's.` : ""}
-    ${fineWanted ? `You've marked ${fineWanted} marker${fineWanted > 1 ? "s" : ""} for fine nibs (Sketch only, ${money(PRICES.fine)}/3-pack), which aren't included above.` : ""}</p>
+    ${missingList.length || chiselList.length ? `Items priced "—" aren't in the total; check the price at Jerry's.` : ""}
+    ${fineWanted ? `Fine nibs aren't in the total either.` : ""}</p>
     <button class="btn" id="copyList">Copy list</button>`;
   el.innerHTML = html;
   document.getElementById("copyList").onclick = () => {
@@ -517,6 +548,8 @@ function renderShop() {
     if (missingList.length) lines.push("Copic markers to replace: " + missingList.map(m => m.code).join(", "));
     if (inkList.length) lines.push("Copic Various Ink (12ml): " + inkList.map(m => m.code).join(", "));
     if (brushCount) lines.push(`Copic Super Brush nibs: ${brushPacks} × 3-pack`);
+    if (chiselList.length) lines.push("Copic Medium Broad nibs (10-pack) for: " + chiselList.map(m => m.code).join(", "));
+    if (fineWanted) lines.push("Copic Sketch fine nibs (3-pack)");
     navigator.clipboard.writeText(lines.join("\n")).then(() => toast("Copied"), () => toast("Couldn't copy"));
   };
 }
