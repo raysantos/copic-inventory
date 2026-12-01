@@ -23,6 +23,7 @@ Each marker is an object:
 - `SEED` holds Ray's 45 markers, all Sketch with no duplicates. Hex values are approximations, not official Copic values.
 - If you change the seed, add a migration step in `load()` and bump the `-seed` flag. Otherwise browsers that already have saved data won't pick up the change.
 - Names come from `COPIC`, the official Copic Sketch list (358 colors, scraped from copic.jp/en/color/sketch in Dec 2026; gray codes like `N-0` are stored as `N0`). Code and name are read-only in the app. When adding a marker, Ray picks a code and the name fills in. Unknown codes are rejected.
+- All 45 markers came from 8 Copic Sketch sets, listed in `SETS` and matched against copic.jp: Blending Basics, Sketching Grays, Bold Primaries, Floral Favorites 1, Perfect Primaries, Portrait, Sea & Sky and Secondary Tones. There are no overlaps between sets. Bold Primaries also contains 100 Black, which isn't in the inventory. The "All sets" filter finds each marker's set from its code, and markers that aren't in any set fall under "Other".
 - Seed flag is now `4`. The v3 migration rewrites saved names from `COPIC`, and v4 renames the misread `Y16` to `Y19` Napoli Yellow (#FEAF03, sampled from the official swatch).
 
 ## UI conventions (Ray's preferences)

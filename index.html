@@ -140,6 +140,7 @@
     <div class="toolbar">
       <input type="search" id="search" placeholder="Search code or name (e.g. N4, blue)">
       <select id="familyFilter"><option value="">All families</option></select>
+      <select id="setFilter"><option value="">All sets</option></select>
       <button class="btn primary" id="addBtn">+ Add marker</button>
       <button class="btn" id="exportBtn">Export</button>
       <button class="btn" id="importBtn">Import</button>
@@ -267,11 +268,24 @@ const OPTIONS = {
 const PRICES = { ink: 5.39, superBrush: 5.83, fine: 5.95 }; // per 12ml bottle / per 3-pack — Dec 2026
 const FAMILY_NAMES = { "0":"Blender", B:"Blue", BG:"Blue Green", BV:"Blue Violet", C:"Cool Gray", E:"Earth", FBG:"Fluorescent", G:"Green",
   N:"Neutral Gray", R:"Red", RV:"Red Violet", T:"Toner Gray", V:"Violet", W:"Warm Gray", Y:"Yellow", YG:"Yellow Green", YR:"Yellow Red" };
+// The Copic Sketch sets Ray bought, contents per copic.jp/en/product/sketch-set (Dec 2026).
+// Bold Primaries also includes 100 Black, which isn't in the inventory.
+const SETS = [
+  ["Blending Basics",     "RV10 Y0000 B0000 N1 0"],
+  ["Sketching Grays",     "N0 N2 N4 N6 N8"],
+  ["Bold Primaries",      "R29 Y15 G28 B29 E29 100"],
+  ["Floral Favorites 1",  "V05 RV13 RV69 R01 YG41 YG45"],
+  ["Perfect Primaries",   "R43 R46 Y13 Y19 B00 B04"],
+  ["Portrait",            "E000 E00 E11 E15 E18 E93"],
+  ["Sea & Sky",           "BG10 BG13 BG72 BG78 B24 B28"],
+  ["Secondary Tones",     "V04 V09 YR61 YR68 G02 G09"]
+].map(([name, codes]) => ({ name, codes: codes.split(" ") }));
+const setOf = code => (SETS.find(s => s.codes.includes(code)) || {}).name || "";
 const KEY = "copic-inventory-v1";
 
 /* ---------- State ---------- */
 let markers = load();
-let filter = { q: "", family: "", status: "" };
+let filter = { q: "", family: "", set: "", status: "" };
 let editing = null;
 
 function load() {
@@ -350,10 +364,16 @@ function render() {
   const sel = document.getElementById("familyFilter");
   sel.innerHTML = `<option value="">All families</option>` + fams.map(f => `<option value="${f}" ${f === filter.family ? "selected" : ""}>${f === "0" ? "0" : f} — ${FAMILY_NAMES[f] || f}</option>`).join("");
 
+  const setNames = SETS.map(s => s.name).filter(n => markers.some(m => setOf(m.code) === n));
+  if (markers.some(m => !setOf(m.code))) setNames.push("Other");
+  document.getElementById("setFilter").innerHTML = `<option value="">All sets</option>` + setNames.map(n =>
+    `<option value="${n}" ${n === filter.set ? "selected" : ""}>${n.replace("&", "&amp;")}</option>`).join("");
+
   const q = filter.q.trim().toLowerCase();
   const shown = markers.filter(m =>
-    (!q || m.code.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || (FAMILY_NAMES[familyOf(m.code)] || "").toLowerCase().includes(q)) &&
+    (!q || m.code.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || (FAMILY_NAMES[familyOf(m.code)] || "").toLowerCase().includes(q) || setOf(m.code).toLowerCase().includes(q)) &&
     (!filter.family || familyOf(m.code) === filter.family) &&
+    (!filter.set || (setOf(m.code) || "Other") === filter.set) &&
     (!filter.status || (filter.status === "attention" ? needsAttention(m) : filter.status === "ink" ? needsInk(m) : needsBrush(m)))
   ).sort(cmp);
 
@@ -504,6 +524,7 @@ document.getElementById("stats").onclick = e => { const s = e.target.closest(".s
   filter.status = filter.status === s.dataset.status ? "" : s.dataset.status; showTab("markers"); render(); };
 document.getElementById("search").oninput = e => { filter.q = e.target.value; render(); };
 document.getElementById("familyFilter").onchange = e => { filter.family = e.target.value; render(); };
+document.getElementById("setFilter").onchange = e => { filter.set = e.target.value; render(); };
 document.getElementById("addBtn").onclick = () => openDialog(null);
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(t) {
