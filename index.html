@@ -106,6 +106,11 @@
   dialog::backdrop { background: rgba(0,0,0,.45); }
   .dlg-swatch { height: 90px; display: flex; align-items: flex-end; padding: 12px 16px; }
   .dlg-swatch b { font-size: 26px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .dlg-swatch { position: relative; }
+  .dlg-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+    display: grid; place-items: center; color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); }
+  .dlg-x:hover { background: color-mix(in srgb, currentColor 26%, transparent); }
+  .dlg-x svg { width: 20px; height: 20px; }
   .dlg-body { padding: 16px; display: grid; gap: 14px; }
   .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .05em; }
   .field input, .field textarea, .field select { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 11px; }
@@ -186,7 +191,8 @@
 
 <dialog id="dlg">
   <form method="dialog" id="dlgForm">
-    <div class="dlg-swatch" id="dlgSwatch"><b id="dlgTitle"></b></div>
+    <div class="dlg-swatch" id="dlgSwatch"><b id="dlgTitle"></b>
+      <button type="button" class="dlg-x" id="closeX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="dlg-body">
       <div class="field"><label>Code</label><input id="fCode" required placeholder="e.g. BG13" list="copicCodes" autocomplete="off"><datalist id="copicCodes"></datalist></div>
       <div class="field"><label>Name</label><input id="fName" readonly tabindex="-1" placeholder="Filled in from the Copic code"></div>
@@ -619,6 +625,12 @@ document.getElementById("fCode").oninput = () => {
 document.getElementById("qMinus").onclick = () => { const s = document.getElementById("fQty"); s.textContent = Math.max(1, +s.textContent - 1); };
 document.getElementById("qPlus").onclick = () => { const s = document.getElementById("fQty"); s.textContent = +s.textContent + 1; };
 document.getElementById("cancelBtn").onclick = () => dlg.close();
+document.getElementById("closeX").onclick = () => dlg.close();
+// Tap/click anywhere outside the dialog box (on the dimmed backdrop) to close it.
+// Only when the press both started and ended on the backdrop, so a drag out of a text field doesn't close it.
+let downOnBackdrop = false;
+dlg.addEventListener("pointerdown", e => { downOnBackdrop = e.target === dlg; });
+dlg.addEventListener("click", e => { if (e.target === dlg && downOnBackdrop) dlg.close(); downOnBackdrop = false; });
 document.getElementById("delBtn").onclick = () => {
   const m = markers.find(x => x.id === editing);
   if (m && confirm(`Remove ${m.code} from your inventory?`)) { markers = markers.filter(x => x.id !== editing); save(); dlg.close(); render(); toast(`Removed ${m.code}`); }
