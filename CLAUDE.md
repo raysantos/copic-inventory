@@ -33,6 +33,7 @@ Each marker is an object:
 - Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
 - Status shows as small **icons** under each cap, but only for problems: a drop, empty drop, brush, chisel or fine-nib icon. A marker in good standing shows nothing, and missing markers have no icon either. Don't use text chips like "Good". A legend sits above the grid.
 - Light/dark mode uses an **icon-only sun/moon toggle** with no label. This is Ray's standard across all his projects.
+- The grid is **one continuous grid with no family headings**. Use the family and set dropdowns to narrow it.
 - Sorting is by Copic code: families alphabetical, then by number, where leading zeros mean lighter (0000 → 000 → 00 → 0 → 01…).
 
 ## Shopping list logic

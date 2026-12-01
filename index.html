@@ -416,11 +416,8 @@ function render() {
 
   const grid = document.getElementById("grid");
   if (!shown.length) { grid.innerHTML = `<div class="empty">No markers match.</div>`; renderShop(); return; }
-  const groups = {};
-  shown.forEach(m => (groups[familyOf(m.code)] ||= []).push(m));
-  grid.innerHTML = Object.keys(groups).sort().map(f => `
-    <div class="family">${f === "0" ? "" : f + " · "}${FAMILY_NAMES[f] || f}</div>
-    <div class="grid">${groups[f].map(card).join("")}</div>`).join("");
+  // One continuous grid in Copic code order, with no family headings (Ray's preference)
+  grid.innerHTML = `<div class="grid">${shown.map(card).join("")}</div>`;
   renderShop();
 }
 
