@@ -185,15 +185,15 @@ const SEED = [
   ["B0000","Pale Celestine","#EEF8FD"],["B00","Frost Blue","#D9EFF4"],["B04","Tahitian Blue","#3EB3E3"],
   ["B24","Sky","#8BCDEA"],["B28","Royal Blue","#2E62B0"],["B29","Ultramarine","#1350A4"],
   ["BG10","Cool Shadow","#DAEEEC"],["BG13","Mint Green","#A6DCCF"],["BG72","Ice Ocean","#72A2A6"],["BG78","Bronze","#3F504D"],
-  ["E000","Pale Fruit Pink","#FEF3EA"],["E00","Cotton Pearl","#FCEEE2",2],["E11","Barley Beige","#FAD3B6"],
+  ["E000","Pale Fruit Pink","#FEF3EA"],["E00","Cotton Pearl","#FCEEE2"],["E11","Barley Beige","#FAD3B6"],
   ["E15","Dark Suntan","#ECA07A"],["E18","Copper","#8A523E"],["E29","Burnt Umber","#7C4434"],["E93","Tea Rose","#F9CBBC"],
   ["G02","Spectrum Green","#78C99E"],["G09","Veronese Green","#2E9A5E"],["G28","Ocean Green","#1F5C40"],
   ["N0","Neutral Gray No. 0","#ECEDEC"],["N1","Neutral Gray No. 1","#E1E2E2"],["N2","Neutral Gray No. 2","#D6D7D8"],
   ["N4","Neutral Gray No. 4","#BCBDBF"],["N6","Neutral Gray No. 6","#9C9DA1"],["N8","Neutral Gray No. 8","#76777B"],
   ["R01","Pinkish Vanilla","#FCE2D6"],["R29","Lipstick Red","#E2262C"],["R43","Bougainvillaea","#EE7B88"],["R46","Strong Red","#DF3F40"],
-  ["RV10","Pale Pink","#FBDFE5"],["RV13","Tender Pink","#F4AABB",2],["RV69","Peony","#7E3549"],
-  ["V04","Lilac","#E2A6D2"],["V09","Violet","#8A5FA7"],
-  ["Y0000","Yellow Fluorite","#FEFDDD"],["Y13","Lemon Yellow","#FAE85A"],["Y15","Cadmium Yellow","#FCD33E"],
+  ["RV10","Pale Pink","#FBDFE5"],["RV13","Tender Pink","#F4AABB"],["RV69","Peony","#7E3549"],
+  ["V04","Lilac","#E2A6D2"],["V05","Marigold","#E2A2CC"],["V09","Violet","#8A5FA7"],
+  ["Y0000","Yellow Fluorite","#FEFDDD"],["Y13","Lemon Yellow","#FAE85A"],["Y15","Cadmium Yellow","#FCD33E"],["Y16","","#FAE04F"],
   ["YG41","Pale Cobalt Green","#D3EDCF"],["YG45","Cobalt Green","#A6D6A6"],
   ["YR61","Spring Orange","#F8C8A6"],["YR68","Orange","#F06B2C"]
 ].map(([code,name,hex,qty]) => ({ id: code, code, name, hex, qty: qty || 1, type: "Sketch",
@@ -215,7 +215,19 @@ let filter = { q: "", family: "", status: "" };
 let editing = null;
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) return s; } catch (e) {}
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (Array.isArray(s)) {
+      // v2 fix: the second RV13 and E00 were really V05 and Y16 (swapped caps)
+      if (localStorage.getItem(KEY + "-seed") !== "2") {
+        s.forEach(m => { if ((m.code === "RV13" || m.code === "E00") && m.qty === 2) m.qty = 1; });
+        ["V05", "Y16"].forEach(c => { if (!s.some(m => m.code === c)) s.push(structuredClone(SEED.find(m => m.code === c))); });
+        localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "2");
+      }
+      return s;
+    }
+  } catch (e) {}
+  try { localStorage.setItem(KEY + "-seed", "2"); } catch (e) {}
   return structuredClone(SEED);
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} }

@@ -5,7 +5,7 @@ A small web app for keeping track of my Copic markers: which colors I own, which
 **Live:** https://raysantos.github.io/copic-inventory/
 
 ## Features
-- 43 colors (45 markers) preloaded, grouped by color family
+- 45 colors preloaded, grouped by color family
 - Mark each marker's ink as good, low or dry, its brush nib as good, frayed or busted, and its other end as chisel, worn chisel or fine nib
 - Track quantity, marker type (Sketch, Ciao or Classic) and notes
 - A shopping list totals the Various Ink refills and Super Brush nib 3-packs I need, with Jerry's Artarama links
