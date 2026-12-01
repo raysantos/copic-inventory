@@ -54,18 +54,26 @@
 
   .family { margin: 22px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
   .family::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: pointer;
-    text-align: left; padding: 0; box-shadow: var(--shadow); transition: transform .12s ease; position: relative; }
-  .card:hover { transform: translateY(-2px); }
-  .swatch { height: 64px; border-bottom: 1px solid var(--line); position: relative; }
-  .swatch .qty { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; padding: 1px 7px; border-radius: 999px; }
-  .card .body { padding: 9px 11px 11px; }
-  .card .code { font-weight: 700; font-size: 16px; }
-  .card .name { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; min-height: 20px; }
-  .chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
-  .chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); } .chip.info { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px 12px; }
+  .card { background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .cap { position: relative; width: 100%; max-width: 132px; aspect-ratio: 1.42 / 1; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 14%;
+    box-shadow: inset 0 -5px 10px rgba(0,0,0,.14), inset 0 4px 8px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.08);
+    transition: transform .14s ease; }
+  [data-theme="dark"] .cap { box-shadow: inset 0 -5px 10px rgba(0,0,0,.2), inset 0 4px 8px rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08); }
+  .card:hover .cap, .card:focus-visible .cap { transform: translateY(-3px) scale(1.03); }
+  .cap .code { font-weight: 700; font-size: 19px; letter-spacing: .01em; line-height: 1.05; }
+  .cap .name { font-size: 10px; line-height: 1.15; opacity: .85; margin-top: 2px; max-height: 2.3em; overflow: hidden; }
+  .cap .qty { position: absolute; bottom: 6%; font-size: 10px; font-weight: 600; opacity: .8; }
+  .status { display: flex; gap: 4px; height: 20px; align-items: center; }
+  .ico { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
+  .ico svg { width: 12px; height: 12px; }
+  .ico.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  .ico.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+  .ico.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+  .ico.info { color: var(--muted); background: var(--surface-2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12.5px; margin: -4px 0 4px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .empty { text-align: center; color: var(--muted); padding: 50px 0; }
 
   /* Shopping list */
@@ -108,8 +116,8 @@
 
   @media (max-width: 600px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
-    .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-    .swatch { height: 52px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px 8px; }
+    .cap .code { font-size: 16px; } .cap .name { font-size: 9px; }
   }
 </style>
 </head>
@@ -135,6 +143,11 @@
       <button class="btn" id="exportBtn">Export</button>
       <button class="btn" id="importBtn">Import</button>
       <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+    <div class="legend">
+      <span><i class="ico ok" id="lgOk"></i>Good</span><span><i class="ico warn" id="lgLow"></i>Ink low</span>
+      <span><i class="ico bad" id="lgDry"></i>Dry</span><span><i class="ico bad" id="lgBrush"></i>Brush nib</span>
+      <span><i class="ico warn" id="lgChisel"></i>Chisel worn</span><span><i class="ico info" id="lgFine"></i>Fine nib</span>
     </div>
     <div id="grid"></div>
   </section>
@@ -296,19 +309,31 @@ function render() {
   renderShop();
 }
 
+const ICONS = {
+  check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  drop: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5s-6.5 7.2-6.5 11.6a6.5 6.5 0 0 0 13 0C18.5 9.7 12 2.5 12 2.5z"/></svg>`,
+  dropEmpty: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M12 3s-6 6.8-6 11a6 6 0 0 0 12 0c0-4.2-6-11-6-11z"/><path d="M4 4l16 16" stroke-linecap="round"/></svg>`,
+  brush: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-8.5 8.5"/><path d="M11.5 18.5c-1.5 2-4.5 2.5-7.5 2 .5-3 0-6 2-7.5l5.5-5.5"/></svg>`,
+  chisel: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21V9l5-6 5 6v12"/><path d="M7 13h10"/></svg>`,
+  fine: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21V10l3-7 3 7v11"/></svg>`
+};
+const ico = (cls, svg, label) => `<span class="ico ${cls}" title="${label}" aria-label="${label}">${svg}</span>`;
 function card(m) {
-  const chips = [];
-  if (m.ink === "low") chips.push(`<span class="chip warn">Ink low</span>`);
-  if (m.ink === "dry") chips.push(`<span class="chip bad">Dry</span>`);
-  if (m.brush === "worn") chips.push(`<span class="chip warn">Brush frayed</span>`);
-  if (m.brush === "broken") chips.push(`<span class="chip bad">Brush busted</span>`);
-  if (m.chisel === "worn") chips.push(`<span class="chip warn">Chisel worn</span>`);
-  if (m.chisel === "fine") chips.push(`<span class="chip info">Fine nib</span>`);
-  if (m.type && m.type !== "Sketch") chips.push(`<span class="chip info">${esc(m.type)}</span>`);
-  if (!chips.length) chips.push(`<span class="chip ok">Good</span>`);
-  return `<button class="card" data-id="${esc(m.id)}">
-    <div class="swatch" style="background:${esc(m.hex)}">${m.qty > 1 ? `<span class="qty">×${m.qty}</span>` : ""}</div>
-    <div class="body"><div class="code">${esc(m.code)}</div><div class="name">${esc(m.name || "—")}</div><div class="chips">${chips.join("")}</div></div>
+  const st = [];
+  if (m.ink === "low") st.push(ico("warn", ICONS.drop, "Ink low"));
+  if (m.ink === "dry") st.push(ico("bad", ICONS.dropEmpty, "Dry"));
+  if (m.brush === "worn") st.push(ico("warn", ICONS.brush, "Brush frayed"));
+  if (m.brush === "broken") st.push(ico("bad", ICONS.brush, "Brush busted"));
+  if (m.chisel === "worn") st.push(ico("warn", ICONS.chisel, "Chisel worn"));
+  if (m.chisel === "fine") st.push(ico("info", ICONS.fine, "Fine nib"));
+  if (!st.some(x => x.includes("warn") || x.includes("bad"))) st.unshift(ico("ok", ICONS.check, "Good"));
+  const fg = readable(m.hex);
+  return `<button class="card" data-id="${esc(m.id)}" title="${esc(m.code)} ${esc(m.name)}">
+    <div class="cap" style="background:${esc(m.hex)};color:${fg}">
+      <span class="code">${esc(m.code)}</span>${m.name ? `<span class="name">${esc(m.name)}</span>` : ""}
+      ${m.qty > 1 ? `<span class="qty">×${m.qty}</span>` : ""}
+    </div>
+    <div class="status">${st.join("")}</div>
   </button>`;
 }
 
@@ -448,6 +473,8 @@ document.getElementById("themeBtn").onclick = () => setTheme(document.documentEl
 
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
 
+[["lgOk","check"],["lgLow","drop"],["lgDry","dropEmpty"],["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
+  .forEach(([id, k]) => document.getElementById(id).innerHTML = ICONS[k]);
 render();
 </script>
 </body>
