@@ -461,11 +461,11 @@ function render() {
 
   const fams = [...new Set(markers.map(m => familyOf(m.code)))].sort();
   const sel = document.getElementById("familyFilter");
-  sel.innerHTML = `<option value="">All families</option>` + fams.map(f => `<option value="${f}" ${f === filter.family ? "selected" : ""}>${f === "0" ? "0" : f} — ${FAMILY_NAMES[f] || f}</option>`).join("");
+  sel.innerHTML = `<option value="">${narrow.matches ? "Family" : "All families"}</option>` + fams.map(f => `<option value="${f}" ${f === filter.family ? "selected" : ""}>${f === "0" ? "0" : f} — ${FAMILY_NAMES[f] || f}</option>`).join("");
 
   const setNames = SETS.map(s => s.name).filter(n => markers.some(m => setOf(m.code) === n));
   if (markers.some(m => !setOf(m.code))) setNames.push("Other");
-  document.getElementById("setFilter").innerHTML = `<option value="">All sets</option>` + setNames.map(n =>
+  document.getElementById("setFilter").innerHTML = `<option value="">${narrow.matches ? "Set" : "All sets"}</option>` + setNames.map(n =>
     `<option value="${n}" ${n === filter.set ? "selected" : ""}>${n.replace("&", "&amp;")}</option>`).join("");
 
   const q = filter.q.trim().toLowerCase();
@@ -656,7 +656,7 @@ const topbar = document.getElementById("topbar");
 addEventListener("scroll", () => topbar.classList.toggle("stuck", topbar.getBoundingClientRect().top <= 0 && scrollY > 0), { passive: true });
 const narrow = matchMedia("(max-width: 600px)");
 const setHint = () => document.getElementById("search").placeholder = narrow.matches ? "Search code or name" : "Search code or name (e.g. N4, blue)";
-narrow.addEventListener("change", setHint); setHint();
+narrow.addEventListener("change", () => { setHint(); render(); }); setHint();
 function showTab(t) {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   document.getElementById("markersView").hidden = t !== "markers";
