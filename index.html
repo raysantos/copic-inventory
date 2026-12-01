@@ -369,6 +369,25 @@ function cmp(a, b) {
   const [fa, na] = sortKey(a.code), [fb, nb] = sortKey(b.code);
   return fa === fb ? na - nb : fa.localeCompare(fb);
 }
+// Color-wheel order: red → orange → yellow → green → blue → violet → pink, light to dark within
+// each 15° hue slice; near-neutrals (blender, grays, black) go last, light to dark.
+function hsl(hex) {
+  const c = hex.replace("#", ""), r = parseInt(c.substr(0,2),16)/255, g = parseInt(c.substr(2,2),16)/255, b = parseInt(c.substr(4,2),16)/255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+function wheelKey(m) {
+  const [h, s, l] = hsl(m.hex || "#888888");
+  if (s < 0.12 || (s < 0.2 && (l < 0.15 || l > 0.9))) return [1, 0, -l];   // neutrals last
+  return [0, Math.floor(((h + 15) % 360) / 15), -l];                         // start at red (345°)
+}
+function wheelCmp(a, b) {
+  const ka = wheelKey(a), kb = wheelKey(b);
+  return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || cmp(a, b);
+}
 function readable(hex) {
   const c = hex.replace("#",""); const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
   return (r*299 + g*587 + b*114) / 1000 > 150 ? "#1d1c1a" : "#ffffff";
@@ -413,11 +432,11 @@ function render() {
     (!filter.family || familyOf(m.code) === filter.family) &&
     (!filter.set || (setOf(m.code) || "Other") === filter.set) &&
     (!filter.status || (filter.status === "attention" ? needsAttention(m) : filter.status === "ink" ? needsInk(m) : needsBrush(m)))
-  ).sort(cmp);
+  ).sort(wheelCmp);
 
   const grid = document.getElementById("grid");
   if (!shown.length) { grid.innerHTML = `<div class="empty">No markers match.</div>`; renderShop(); return; }
-  // One continuous grid in Copic code order, with no family headings (Ray's preference)
+  // One continuous grid in color-wheel order, with no family headings (Ray's preference)
   grid.innerHTML = `<div class="grid">${shown.map(card).join("")}</div>`;
   renderShop();
 }

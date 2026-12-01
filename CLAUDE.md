@@ -34,7 +34,7 @@ Each marker is an object:
 - Status shows as small **icons** under each cap, but only for problems: a drop, empty drop, brush, chisel or fine-nib icon. A marker in good standing shows nothing, and missing markers have no icon either. Don't use text chips like "Good". A legend sits above the grid.
 - Light/dark mode uses an **icon-only sun/moon toggle** with no label. This is Ray's standard across all his projects.
 - The grid is **one continuous grid with no family headings**. Use the family and set dropdowns to narrow it.
-- Sorting is by Copic code: families alphabetical, then by number, where leading zeros mean lighter (0000 → 000 → 00 → 0 → 01…).
+- The grid is in **color-wheel order** (`wheelCmp`): red → orange/earth → yellow → green → blue → violet → pink, in 15° hue slices running light to dark. Near-neutrals (blender, grays, black) come last. The shopping list and the tie-break use code order (`cmp`): families alphabetical, then by number, where leading zeros mean lighter (0000 → 000 → 00 → 0 → 01…).
 
 ## Shopping list logic
 - Ink refills: every marker with `ink` set to low or dry gets one bottle of Copic Various Ink, 12 ml.
