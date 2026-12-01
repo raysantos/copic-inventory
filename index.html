@@ -281,7 +281,7 @@ function load() {
       // v2 fix: the second RV13 and E00 were really V05 and Y16 (swapped caps)
       if (localStorage.getItem(KEY + "-seed") !== "2") {
         s.forEach(m => { if ((m.code === "RV13" || m.code === "E00") && m.qty === 2) m.qty = 1; });
-        ["V05", "Y16"].forEach(c => { if (!s.some(m => m.code === c)) s.push(structuredClone(SEED.find(m => m.code === c))); });
+        ["V05", "Y19"].forEach(c => { if (!s.some(m => m.code === c)) s.push(structuredClone(SEED.find(m => m.code === c))); });
         localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "2");
       }
       // v3: names come from the official Copic list (fixes E15 Earthenware, V05 Azalea, gray spacing)
