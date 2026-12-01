@@ -148,7 +148,7 @@
       <input type="file" id="importFile" accept="application/json" hidden>
     </div>
     <div class="legend">
-      <span><i class="ico bad" id="lgMissing"></i>Missing</span><span><i class="ico warn" id="lgLow"></i>Ink low</span>
+      <span><i class="ico warn" id="lgLow"></i>Ink low</span>
       <span><i class="ico bad" id="lgDry"></i>Dry</span><span><i class="ico bad" id="lgBrush"></i>Brush nib</span>
       <span><i class="ico warn" id="lgChisel"></i>Chisel worn</span><span><i class="ico info" id="lgFine"></i>Fine nib</span>
     </div>
@@ -164,10 +164,7 @@
   <form method="dialog" id="dlgForm">
     <div class="dlg-swatch" id="dlgSwatch"><b id="dlgTitle"></b></div>
     <div class="dlg-body">
-      <div class="two">
-        <div class="field"><label>Code</label><input id="fCode" required placeholder="e.g. BG13" list="copicCodes" autocomplete="off"><datalist id="copicCodes"></datalist></div>
-        <div class="field"><label>Color</label><input id="fHex" type="color"></div>
-      </div>
+      <div class="field"><label>Code</label><input id="fCode" required placeholder="e.g. BG13" list="copicCodes" autocomplete="off"><datalist id="copicCodes"></datalist></div>
       <div class="field"><label>Name</label><input id="fName" readonly tabindex="-1" placeholder="Filled in from the Copic code"></div>
       <div class="two">
         <div class="field"><label>Quantity</label>
@@ -196,51 +193,75 @@
 <div class="toast" id="toast"></div>
 
 <script>
-/* ---------- Official Copic Sketch names (copic.jp/en/color/sketch, Dec 2026). Code and name are not editable in the app. ---------- */
-const COPIC = Object.fromEntries((
-  "BV0000:Pale Thistle|BV000:Iridescent Mauve|BV00:Mauve Shadow|BV01:Viola|BV02:Prune|BV04:Blue Berry|BV08:Blue Violet|BV11:Soft Violet|" +
-  "BV13:Hydrangea Blue|BV17:Deep Reddish Blue|BV20:Dull Lavender|BV23:Grayish Lavender|BV25:Grayish Violet|BV29:Slate|BV31:Pale Lavender|BV34:Bluebell|" +
-  "V0000:Rose Quartz|V000:Pale Heath|V01:Heath|V04:Lilac|V05:Azalea|V06:Lavender|V09:Violet|V12:Pale Lilac|V15:Mallow|V17:Amethyst|V20:Wisteria|" +
-  "V22:Ash Lavender|V25:Pale Blackberry|V28:Eggplant|V91:Pale Grape|V93:Early Grape|V95:Light Grape|V99:Aubergine|RV0000:Evening Primrose|" +
-  "RV000:Pale Purple|RV00:Water Lily|RV02:Sugared Almond Pink|RV04:Shock Pink|RV06:Cerise|RV09:Fuchsia|RV10:Pale Pink|RV11:Pink|RV13:Tender Pink|" +
-  "RV14:Begonia Pink|RV17:Deep Magenta|RV19:Red Violet|RV21:Light Pink|RV23:Pure Pink|RV25:Dog Rose Flower|RV29:Crimson|RV32:Shadow Pink|RV34:Dark Pink|" +
-  "RV42:Salmon Pink|RV52:Cotton Candy|RV55:Hollyhock|RV63:Begonia|RV66:Raspberry|RV69:Peony|RV91:Grayish Cherry|RV93:Smoky Purple|RV95:Baby Blossoms|" +
-  "RV99:Argyle Purple|R0000:Pink Beryl|R000:Cherry White|R00:Pinkish White|R01:Pinkish Vanilla|R02:Rose Salmon|R05:Salmon Red|R08:Vermilion|" +
-  "R11:Pale Cherry Pink|R12:Light Tea Rose|R14:Light Rouge|R17:Lipstick Orange|R20:Blush|R21:Sardonyx|R22:Light Prawn|R24:Prawn|R27:Cadmium Red|" +
-  "R29:Lipstick Red|R30:Pale Yellowish Pink|R32:Peach|R35:Coral|R37:Carmine|R39:Garnet|R43:Bougainvillaea|R46:Strong Red|R56:Currant|R59:Cardinal|" +
-  "R81:Rose Pink|R83:Rose Mist|R85:Rose Red|R89:Dark Red|YR0000:Pale Chiffon|YR000:Silk|YR00:Powder Pink|YR01:Peach Puff|YR02:Light Orange|" +
-  "YR04:Chrome Orange|YR07:Cadmium Orange|YR09:Chinese Orange|YR12:Loquat|YR14:Caramel|YR15:Pumpkin Yellow|YR16:Apricot|YR18:Sanguine|" +
-  "YR20:Yellowish Shade|YR21:Cream|YR23:Yellow Ochre|YR24:Pale Sepia|YR27:Tuscan Orange|YR30:Macadamia nut|YR31:Light Reddish Yellow|YR61:Spring Orange|" +
-  "YR65:Atoll|YR68:Orange|YR82:Mellow Peach|Y0000:Yellow Fluorite|Y000:Pale Lemon|Y00:Barium Yellow|Y02:Canary Yellow|Y04:Acacia|Y06:Yellow|" +
-  "Y08:Acid Yellow|Y11:Pale Yellow|Y13:Lemon Yellow|Y15:Cadmium Yellow|Y17:Golden Yellow|Y18:Lightning Yellow|Y19:Napoli Yellow|Y21:Buttercup Yellow|" +
-  "Y23:Yellowish Beige|Y26:Mustard|Y28:Lionet Gold|Y32:Cashmere|Y35:Maize|Y38:Honey|YG0000:Lily White|YG00:Mimosa Yellow|YG01:Green Bice|" +
-  "YG03:Yellow Green|YG05:Salad|YG06:Yellowish Green|YG07:Acid Green|YG09:Lettuce Green|YG11:Mignonette|YG13:Chartreuse|YG17:Grass Green|YG21:Anise|" +
-  "YG23:New Leaf|YG25:Celadon Green|YG41:Pale Cobalt Green|YG45:Cobalt Green|YG61:Pale Moss|YG63:Pea Green|YG67:Moss|YG91:Putty|YG93:Grayish Yellow|" +
-  "YG95:Pale Olive|YG97:Spanish Olive|YG99:Marine Green|G0000:Crystal Opal|G000:Pale Green|G00:Jade Green|G02:Spectrum Green|G03:Meadow Green|" +
-  "G05:Emerald Green|G07:Nile Green|G09:Veronese Green|G12:Sea Green|G14:Apple Green|G16:Malachite|G17:Forest Green|G19:Bright Parrot Green|G20:Wax White|" +
-  "G21:Lime Green|G24:Willow|G28:Ocean Green|G29:Pine Tree Green|G40:Dim Green|G43:Pistachio|G46:Mistletoe|G82:Spring Dim Green|G85:Verdigris|" +
-  "G94:Grayish Olive|G99:Olive|BG0000:Snow Green|BG000:Pale Aqua|BG01:Aqua Blue|BG02:New Blue|BG05:Holiday Blue|BG07:Petroleum Blue|BG09:Blue Green|" +
-  "BG10:Cool Shadow|BG11:Moon White|BG13:Mint Green|BG15:Aqua|BG18:Teal Blue|BG23:Coral Sea|BG32:Aqua Mint|BG34:Horizon Green|BG45:Nile Blue|" +
-  "BG49:Duck Blue|BG53:Ice Mint|BG57:Jasper|BG70:Ocean Mist|BG72:Ice Ocean|BG75:Abyss Green|BG78:Bronze|BG90:Gray Sky|BG93:Green Gray|BG96:Bush|" +
-  "BG99:Flagstone Blue|B0000:Pale Celestine|B000:Pale Porcelain Blue|B00:Frost Blue|B01:Mint Blue|B02:Robin's Egg Blue|B04:Tahitian Blue|B05:Process Blue|" +
-  "B06:Peacock Blue|B12:Ice Blue|B14:Light Blue|B16:Cyanine Blue|B18:Lapis Lazuli|B21:Baby Blue|B23:Phthalo Blue|B24:Sky|B26:Cobalt Blue|B28:Royal Blue|" +
-  "B29:Ultramarine|B32:Pale Blue|B34:Manganese Blue|B37:Antwerp Blue|B39:Prussian Blue|B41:Powder Blue|B45:Smoky Blue|B52:Soft Greenish Blue|" +
-  "B60:Pale Blue Gray|B63:Light Hydrangea|B66:Clematis|B69:Stratospheric Blue|B79:Iris|B91:Pale Grayish Blue|B93:Light Crockery Blue|" +
-  "B95:Light Grayish Cobalt|B97:Night Blue|B99:Agate|E0000:Floral White|E000:Pale Fruit Pink|E00:Cotton Pearl|E01:Pink Flamingo|E02:Fruit Pink|" +
-  "E04:Lipstick Rose|E07:Light Mahogany|E08:Brown|E09:Burnt Sienna|E11:Barley Beige|E13:Desert Sand|E15:Earthenware|E17:Reddish Brass|E18:Copper|" +
-  "E19:Redwood|E21:Soft Sun|E23:Hazelnut|E25:Caribe Cocoa|E27:Milk Chocolate|E29:Burnt Umber|E30:Bisque|E31:Brick Beige|E33:Sand|E34:Toast|E35:Chamois|" +
-  "E37:Sepia|E39:Leather|E40:Brick White|E41:Pearl White|E42:Sand White|E43:Dull Ivory|E44:Clay|E47:Dark Brown|E49:Dark Bark|E50:Egg Shell|" +
-  "E51:Milky White|E53:Raw Silk|E55:Light Camel|E57:Light Walnut|E59:Walnut|E70:Ash Rose|E71:Champagne|E74:Cocoa Brown|E77:Maroon|E79:Cashew|E81:Ivory|" +
-  "E84:Khaki|E87:Fig|E89:Pecan|E93:Tea Rose|E95:Tea Orange|E97:Deep Orange|E99:Baked Clay|C00:Cool Gray No.00|C0:Cool Gray No.0|C1:Cool Gray No.1|" +
-  "C2:Cool Gray No.2|C3:Cool Gray No.3|C4:Cool Gray No.4|C5:Cool Gray No.5|C6:Cool Gray No.6|C7:Cool Gray No.7|C8:Cool Gray No.8|C9:Cool Gray No.9|" +
-  "C10:Cool Gray No.10|N0:Neutral Gray No.0|N1:Neutral Gray No.1|N2:Neutral Gray No.2|N3:Neutral Gray No.3|N4:Neutral Gray No.4|N5:Neutral Gray No.5|" +
-  "N6:Neutral Gray No.6|N7:Neutral Gray No.7|N8:Neutral Gray No.8|N9:Neutral Gray No.9|N10:Neutral Gray No.10|T0:Toner Gray No.0|T1:Toner Gray No.1|" +
-  "T2:Toner Gray No.2|T3:Toner Gray No.3|T4:Toner Gray No.4|T5:Toner Gray No.5|T6:Toner Gray No.6|T7:Toner Gray No.7|T8:Toner Gray No.8|" +
-  "T9:Toner Gray No.9|T10:Toner Gray No.10|W00:Warm Gray No.00|W0:Warm Gray No.0|W1:Warm Gray No.1|W2:Warm Gray No.2|W3:Warm Gray No.3|W4:Warm Gray No.4|" +
-  "W5:Warm Gray No.5|W6:Warm Gray No.6|W7:Warm Gray No.7|W8:Warm Gray No.8|W9:Warm Gray No.9|W10:Warm Gray No.10|0:Colorless Blender|100:Black|" +
-  "110:Special Black|FV:Fluorescent Violet|FRV:Fluorescent Pink|FYR:Fluorescent Orange|FY:Fluorescent Yellow|FYG:Fluorescent Yellow Green|" +
-  "FG:Fluorescent Green|FBG:Fluorescent Blue Green|FB:Fluorescent blue"
-).split("|").map(s => s.split(":")));
+/* ---------- Official Copic Sketch colors (copic.jp/en/color/sketch, Dec 2026): name + swatch hex. Code, name and color are not editable. ---------- */
+const COPIC_DATA = Object.fromEntries((
+  "BV0000:Pale Thistle:#EFE9F3|BV000:Iridescent Mauve:#EAD4F2|BV00:Mauve Shadow:#E0C4EA|BV01:Viola:#B6ADE5|BV02:Prune:#9E96E1|BV04:Blue Berry:#4955A4|" +
+  "BV08:Blue Violet:#423470|BV11:Soft Violet:#B1A0D0|BV13:Hydrangea Blue:#7A82D4|BV17:Deep Reddish Blue:#656A91|BV20:Dull Lavender:#B3B5D1|" +
+  "BV23:Grayish Lavender:#7C798F|BV25:Grayish Violet:#626072|BV29:Slate:#1F202C|BV31:Pale Lavender:#CDC9E8|BV34:Bluebell:#8183B2|" +
+  "V0000:Rose Quartz:#FEF5FD|V000:Pale Heath:#FEE4F7|V01:Heath:#F5ABDF|V04:Lilac:#E266F5|V05:Azalea:#DD6ABB|V06:Lavender:#B44DA3|V09:Violet:#3D1673|" +
+  "V12:Pale Lilac:#E9A2E0|V15:Mallow:#BB7EC8|V17:Amethyst:#543975|V20:Wisteria:#D9D5E1|V22:Ash Lavender:#B8B0C6|V25:Pale Blackberry:#9483AA|" +
+  "V28:Eggplant:#615F6A|V91:Pale Grape:#E3D1DC|V93:Early Grape:#D2BCCA|V95:Light Grape:#AC8B9E|V99:Aubergine:#483543|RV0000:Evening Primrose:#FFF6F8|" +
+  "RV000:Pale Purple:#FEF0F4|RV00:Water Lily:#FEE4E7|RV02:Sugared Almond Pink:#FDC7E2|RV04:Shock Pink:#FD51AA|RV06:Cerise:#FD31C2|RV09:Fuchsia:#B31F65|" +
+  "RV10:Pale Pink:#FDD6E0|RV11:Pink:#FDBEBE|RV13:Tender Pink:#FD7FAB|RV14:Begonia Pink:#FC396C|RV17:Deep Magenta:#C52473|RV19:Red Violet:#881946|" +
+  "RV21:Light Pink:#FDB8BE|RV23:Pure Pink:#FDA1BC|RV25:Dog Rose Flower:#E85B8F|RV29:Crimson:#9D102B|RV32:Shadow Pink:#FAB0BC|RV34:Dark Pink:#F183AD|" +
+  "RV42:Salmon Pink:#FDB8AA|RV52:Cotton Candy:#FED1F8|RV55:Hollyhock:#F27BC5|RV63:Begonia:#FBB2EA|RV66:Raspberry:#8C4478|RV69:Peony:#530C28|" +
+  "RV91:Grayish Cherry:#F6E2ED|RV93:Smoky Purple:#DEB4C6|RV95:Baby Blossoms:#BC8DA2|RV99:Argyle Purple:#33141F|R0000:Pink Beryl:#FEFDF3|" +
+  "R000:Cherry White:#FEF8E7|R00:Pinkish White:#FAE2D4|R01:Pinkish Vanilla:#FEDFC6|R02:Rose Salmon:#FEB891|R05:Salmon Red:#F84626|R08:Vermilion:#BA3324|" +
+  "R11:Pale Cherry Pink:#FDD0BD|R12:Light Tea Rose:#FEC8A2|R14:Light Rouge:#FD675E|R17:Lipstick Orange:#CC3C35|R20:Blush:#FEC4B3|R21:Sardonyx:#FEB6A4|" +
+  "R22:Light Prawn:#FD7F74|R24:Prawn:#DD4646|R27:Cadmium Red:#A30E16|R29:Lipstick Red:#9B0815|R30:Pale Yellowish Pink:#FDD9C0|R32:Peach:#FD9A91|" +
+  "R35:Coral:#FD475A|R37:Carmine:#AD1C37|R39:Garnet:#A01E3D|R43:Bougainvillaea:#FD697E|R46:Strong Red:#E02A4B|R56:Currant:#AE4E61|R59:Cardinal:#831627|" +
+  "R81:Rose Pink:#FBC2D8|R83:Rose Mist:#EF8DAB|R85:Rose Red:#E16C8E|R89:Dark Red:#7B1320|YR0000:Pale Chiffon:#F9EDE0|YR000:Silk:#FDE4C8|" +
+  "YR00:Powder Pink:#FDD4A3|YR01:Peach Puff:#FDCB93|YR02:Light Orange:#FDA05B|YR04:Chrome Orange:#FE9D2C|YR07:Cadmium Orange:#FE6F22|" +
+  "YR09:Chinese Orange:#EF7045|YR12:Loquat:#FDAC4A|YR14:Caramel:#FD922F|YR15:Pumpkin Yellow:#FD9F2D|YR16:Apricot:#FE8D1B|YR18:Sanguine:#CD4F1E|" +
+  "YR20:Yellowish Shade:#FDE09C|YR21:Cream:#FED16B|YR23:Yellow Ochre:#EBA12C|YR24:Pale Sepia:#F19D22|YR27:Tuscan Orange:#AC6013|" +
+  "YR30:Macadamia nut:#FEFCDE|YR31:Light Reddish Yellow:#FEDC7D|YR61:Spring Orange:#FEBF92|YR65:Atoll:#FEA661|YR68:Orange:#FD6C1B|" +
+  "YR82:Mellow Peach:#FDD09D|Y0000:Yellow Fluorite:#FFFFE1|Y000:Pale Lemon:#FEFED8|Y00:Barium Yellow:#FFFEAE|Y02:Canary Yellow:#FEFB60|Y04:Acacia:#FFFE56|" +
+  "Y06:Yellow:#FFFF31|Y08:Acid Yellow:#FEDE2D|Y11:Pale Yellow:#FEED7F|Y13:Lemon Yellow:#FEE55C|Y15:Cadmium Yellow:#FECF2A|Y17:Golden Yellow:#FEA716|" +
+  "Y18:Lightning Yellow:#FEC415|Y19:Napoli Yellow:#FDAF03|Y21:Buttercup Yellow:#F9C765|Y23:Yellowish Beige:#FACC7C|Y26:Mustard:#BD8511|" +
+  "Y28:Lionet Gold:#BDA161|Y32:Cashmere:#FEDB9A|Y35:Maize:#FDBD45|Y38:Honey:#FE9C17|YG0000:Lily White:#F3F2BF|YG00:Mimosa Yellow:#E2E57C|" +
+  "YG01:Green Bice:#CCE85B|YG03:Yellow Green:#A8C557|YG05:Salad:#9EEC4A|YG06:Yellowish Green:#99EB5E|YG07:Acid Green:#6EC63E|YG09:Lettuce Green:#3CAB30|" +
+  "YG11:Mignonette:#D5FAA1|YG13:Chartreuse:#A7CF4B|YG17:Grass Green:#6FA037|YG21:Anise:#FDFE73|YG23:New Leaf:#B9D44C|YG25:Celadon Green:#96CB39|" +
+  "YG41:Pale Cobalt Green:#BBF5A7|YG45:Cobalt Green:#76AA6A|YG61:Pale Moss:#BED09A|YG63:Pea Green:#92AD67|YG67:Moss:#4B6D30|YG91:Putty:#DFD1A3|" +
+  "YG93:Grayish Yellow:#B5B66E|YG95:Pale Olive:#9D942F|YG97:Spanish Olive:#6A681C|YG99:Marine Green:#4C4B14|G0000:Crystal Opal:#EFFEF9|" +
+  "G000:Pale Green:#E1FEEE|G00:Jade Green:#C7FBDF|G02:Spectrum Green:#7DDC8A|G03:Meadow Green:#67CF74|G05:Emerald Green:#34A545|G07:Nile Green:#2F882D|" +
+  "G09:Veronese Green:#34A34B|G12:Sea Green:#C1E3A9|G14:Apple Green:#66BE54|G16:Malachite:#1E874F|G17:Forest Green:#31904F|" +
+  "G19:Bright Parrot Green:#238E47|G20:Wax White:#F5FCBF|G21:Lime Green:#B0CD8C|G24:Willow:#97BE7B|G28:Ocean Green:#296239|G29:Pine Tree Green:#215837|" +
+  "G40:Dim Green:#E1F8BF|G43:Pistachio:#A9CB77|G46:Mistletoe:#517F4C|G82:Spring Dim Green:#A7C476|G85:Verdigris:#767D51|G94:Grayish Olive:#80975F|" +
+  "G99:Olive:#535D21|BG0000:Snow Green:#EAFDFE|BG000:Pale Aqua:#D1F7FE|BG01:Aqua Blue:#8AF2F9|BG02:New Blue:#68D8EF|BG05:Holiday Blue:#35ABC0|" +
+  "BG07:Petroleum Blue:#188A9A|BG09:Blue Green:#157C84|BG10:Cool Shadow:#DDFEF1|BG11:Moon White:#D0FDEF|BG13:Mint Green:#6DD7C1|BG15:Aqua:#2FA88B|" +
+  "BG18:Teal Blue:#3F847C|BG23:Coral Sea:#87E2C5|BG32:Aqua Mint:#91E7CC|BG34:Horizon Green:#86E0B8|BG45:Nile Blue:#62CBC4|BG49:Duck Blue:#077E70|" +
+  "BG53:Ice Mint:#85D6DB|BG57:Jasper:#55ABAE|BG70:Ocean Mist:#E9EFF0|BG72:Ice Ocean:#98C0C3|BG75:Abyss Green:#487477|BG78:Bronze:#336366|" +
+  "BG90:Gray Sky:#DDE1CF|BG93:Green Gray:#A1A683|BG96:Bush:#5E694B|BG99:Flagstone Blue:#636445|B0000:Pale Celestine:#EDFEFE|" +
+  "B000:Pale Porcelain Blue:#DCFEFE|B00:Frost Blue:#BEFBFE|B01:Mint Blue:#A0F0FD|B02:Robin's Egg Blue:#7DD3FD|B04:Tahitian Blue:#3DB4F5|" +
+  "B05:Process Blue:#2392EA|B06:Peacock Blue:#167ED9|B12:Ice Blue:#98D7FD|B14:Light Blue:#56A4DF|B16:Cyanine Blue:#2888E4|B18:Lapis Lazuli:#1751C6|" +
+  "B21:Baby Blue:#B5DCFD|B23:Phthalo Blue:#6E9BE7|B24:Sky:#65A5FB|B26:Cobalt Blue:#316ACD|B28:Royal Blue:#1450D8|B29:Ultramarine:#0F3ED2|" +
+  "B32:Pale Blue:#A6D3FE|B34:Manganese Blue:#5F81BB|B37:Antwerp Blue:#1F4F8E|B39:Prussian Blue:#193578|B41:Powder Blue:#C4E1FC|B45:Smoky Blue:#769DD5|" +
+  "B52:Soft Greenish Blue:#93C3DA|B60:Pale Blue Gray:#EFEDFE|B63:Light Hydrangea:#BBC0F8|B66:Clematis:#5764CE|B69:Stratospheric Blue:#1E33C1|" +
+  "B79:Iris:#1A25A0|B91:Pale Grayish Blue:#BCD0E5|B93:Light Crockery Blue:#9CBCDE|B95:Light Grayish Cobalt:#80A3CF|B97:Night Blue:#426491|" +
+  "B99:Agate:#324568|E0000:Floral White:#FEFBF0|E000:Pale Fruit Pink:#FEEEDE|E00:Cotton Pearl:#FEE9D9|E01:Pink Flamingo:#FED8B6|E02:Fruit Pink:#FDC198|" +
+  "E04:Lipstick Rose:#A37072|E07:Light Mahogany:#913B38|E08:Brown:#A84628|E09:Burnt Sienna:#953F20|E11:Barley Beige:#E0B998|E13:Desert Sand:#D3996D|" +
+  "E15:Earthenware:#AB673D|E17:Reddish Brass:#994F34|E18:Copper:#662B1D|E19:Redwood:#7D2D14|E21:Soft Sun:#FDD09C|E23:Hazelnut:#BB7650|" +
+  "E25:Caribe Cocoa:#A3654C|E27:Milk Chocolate:#8F5139|E29:Burnt Umber:#78311F|E30:Bisque:#FEE9BF|E31:Brick Beige:#EEC792|E33:Sand:#E39E6B|" +
+  "E34:Toast:#DC9966|E35:Chamois:#C9864C|E37:Sepia:#864C1A|E39:Leather:#965113|E40:Brick White:#F3E8D6|E41:Pearl White:#FAE3BC|E42:Sand White:#EDD4B0|" +
+  "E43:Dull Ivory:#C1A076|E44:Clay:#8A6643|E47:Dark Brown:#724B37|E49:Dark Bark:#3C271B|E50:Egg Shell:#FCE5C5|E51:Milky White:#FFE7C4|" +
+  "E53:Raw Silk:#F9C28B|E55:Light Camel:#D1A66B|E57:Light Walnut:#7B512D|E59:Walnut:#5C3D21|E70:Ash Rose:#DCC4BE|E71:Champagne:#B08D86|" +
+  "E74:Cocoa Brown:#926F69|E77:Maroon:#613D37|E79:Cashew:#472B26|E81:Ivory:#E8E0B8|E84:Khaki:#B19D63|E87:Fig:#68572B|E89:Pecan:#4D3C1E|" +
+  "E93:Tea Rose:#FDBCA3|E95:Tea Orange:#FDBD8F|E97:Deep Orange:#FD8D5A|E99:Baked Clay:#A56024|C00:Cool Gray No.00:#FCFCFE|C0:Cool Gray No.0:#F2F7FC|" +
+  "C1:Cool Gray No.1:#E2EAF3|C2:Cool Gray No.2:#D3DEE7|C3:Cool Gray No.3:#B0BCC8|C4:Cool Gray No.4:#96A2B0|C5:Cool Gray No.5:#7E8994|" +
+  "C6:Cool Gray No.6:#626B77|C7:Cool Gray No.7:#4B545E|C8:Cool Gray No.8:#353C43|C9:Cool Gray No.9:#2C2B36|C10:Cool Gray No.10:#231E29|" +
+  "N0:Neutral Gray No.0:#E8ECED|N1:Neutral Gray No.1:#DCDCDC|N2:Neutral Gray No.2:#AEB2B8|N3:Neutral Gray No.3:#9A9FA5|N4:Neutral Gray No.4:#797E84|" +
+  "N5:Neutral Gray No.5:#5E6265|N6:Neutral Gray No.6:#43464D|N7:Neutral Gray No.7:#2A2F33|N8:Neutral Gray No.8:#27282C|N9:Neutral Gray No.9:#212323|" +
+  "N10:Neutral Gray No.10:#19191A|T0:Toner Gray No.0:#E3E6E5|T1:Toner Gray No.1:#CECECD|T2:Toner Gray No.2:#B5B5B2|T3:Toner Gray No.3:#999B97|" +
+  "T4:Toner Gray No.4:#777976|T5:Toner Gray No.5:#696E68|T6:Toner Gray No.6:#515754|T7:Toner Gray No.7:#383F3C|T8:Toner Gray No.8:#2A3330|" +
+  "T9:Toner Gray No.9:#26292C|T10:Toner Gray No.10:#211E21|W00:Warm Gray No.00:#F0F0EA|W0:Warm Gray No.0:#F0EAE0|W1:Warm Gray No.1:#E4DED3|" +
+  "W2:Warm Gray No.2:#D1C7B9|W3:Warm Gray No.3:#BBAF9F|W4:Warm Gray No.4:#ACA091|W5:Warm Gray No.5:#8B7B6C|W6:Warm Gray No.6:#796B5D|" +
+  "W7:Warm Gray No.7:#494136|W8:Warm Gray No.8:#433C33|W9:Warm Gray No.9:#332D25|W10:Warm Gray No.10:#312D26|0:Colorless Blender:#FFFFFF|" +
+  "100:Black:#1C1B20|110:Special Black:#1F191A|FV:Fluorescent Violet:#6E47E1|FRV:Fluorescent Pink:#FE8AD3|FYR:Fluorescent Orange:#FDC478|" +
+  "FY:Fluorescent Yellow:#FEE37B|FYG:Fluorescent Yellow Green:#F3FF80|FG:Fluorescent Green:#57B744|FBG:Fluorescent Blue Green:#65C9EA|" +
+  "FB:Fluorescent blue:#3A7DF9"
+).split("|").map(s => { const [code, name, hex] = s.split(":"); return [code, { name, hex }]; }));
+const COPIC = Object.fromEntries(Object.entries(COPIC_DATA).map(([c, d]) => [c, d.name])); // code -> official name
+const COPIC_HEX = c => (COPIC_DATA[c] || {}).hex; // swatch color sampled from copic.jp
 
 /* ---------- Seed data: Ray's markers from the photo (Dec 2026) ---------- */
 const SEED = [
@@ -260,7 +281,7 @@ const SEED = [
   ["YG41","Pale Cobalt Green","#D3EDCF"],["YG45","Cobalt Green","#A6D6A6"],
   ["YR61","Spring Orange","#F8C8A6"],["YR68","Orange","#F06B2C"],
   ["100","Black","#1C1B21",1,"missing"] // from Bold Primaries; lost
-].map(([code,name,hex,qty,own]) => ({ id: code, code, name: COPIC[code] ?? name, hex, qty: qty || 1, type: "Sketch",
+].map(([code,name,hex,qty,own]) => ({ id: code, code, name: COPIC[code] ?? name, hex: COPIC_HEX(code) ?? hex, qty: qty || 1, type: "Sketch",
   own: own || "have", ink: "ok", brush: "ok", chisel: "chisel", notes: "" }));
 
 const OPTIONS = {
@@ -318,10 +339,15 @@ function load() {
         if (!s.some(m => m.code === "100")) s.push(structuredClone(SEED.find(m => m.code === "100")));
         localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "5");
       }
+      // v6: colors come from the official copic.jp swatches and aren't editable
+      if (localStorage.getItem(KEY + "-seed") !== "6") {
+        s.forEach(m => { if (COPIC_HEX(m.code)) m.hex = COPIC_HEX(m.code); });
+        localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "6");
+      }
       return s;
     }
   } catch (e) {}
-  try { localStorage.setItem(KEY + "-seed", "5"); } catch (e) {}
+  try { localStorage.setItem(KEY + "-seed", "6"); } catch (e) {}
   return structuredClone(SEED);
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} }
@@ -410,8 +436,7 @@ const ICONS = {
 const ico = (cls, svg, label) => `<span class="ico ${cls}" title="${label}" aria-label="${label}">${svg}</span>`;
 function card(m) {
   const st = [];
-  if (isMissing(m)) st.push(ico("bad", ICONS.missing, "Missing"));
-  else {
+  if (!isMissing(m)) { // missing markers show only the faded dashed cap, no icon
   if (m.ink === "low") st.push(ico("warn", ICONS.drop, "Ink low"));
   if (m.ink === "dry") st.push(ico("bad", ICONS.dropEmpty, "Dry"));
   if (m.brush === "worn") st.push(ico("warn", ICONS.brush, "Brush frayed"));
@@ -489,8 +514,9 @@ function buildSegs() {
     seg.onclick = e => { const b = e.target.closest("button"); if (!b) return; segState[f] = b.dataset.v; buildSegs(); };
   });
 }
+let dlgHex = "#cccccc"; // color is fixed per Copic code, not editable
 function paintSwatch() {
-  const hex = document.getElementById("fHex").value;
+  const hex = dlgHex;
   const sw = document.getElementById("dlgSwatch");
   sw.style.background = hex; sw.style.color = readable(hex);
   document.getElementById("dlgTitle").textContent = document.getElementById("fCode").value.toUpperCase() || "New marker";
@@ -501,7 +527,7 @@ function openDialog(m) {
   const codeIn = document.getElementById("fCode");
   codeIn.value = d.code; codeIn.readOnly = !!m; codeIn.tabIndex = m ? -1 : 0;
   document.getElementById("fName").value = d.name;
-  document.getElementById("fHex").value = d.hex;
+  dlgHex = d.hex;
   document.getElementById("fQty").textContent = d.qty;
   document.getElementById("fType").value = d.type || "Sketch";
   document.getElementById("fNotes").value = d.notes || "";
@@ -510,11 +536,11 @@ function openDialog(m) {
   buildSegs(); paintSwatch();
   dlg.showModal();
 }
-document.getElementById("fHex").oninput = paintSwatch;
 document.getElementById("copicCodes").innerHTML = Object.entries(COPIC).map(([c, n]) => `<option value="${c}">${n}</option>`).join("");
 document.getElementById("fCode").oninput = () => {
   const code = document.getElementById("fCode").value.trim().toUpperCase();
   document.getElementById("fName").value = COPIC[code] || "";
+  dlgHex = COPIC_HEX(code) || "#cccccc";
   paintSwatch();
 };
 document.getElementById("qMinus").onclick = () => { const s = document.getElementById("fQty"); s.textContent = Math.max(1, +s.textContent - 1); };
@@ -534,7 +560,8 @@ document.getElementById("dlgForm").onsubmit = e => {
   const dupe = markers.find(x => x.code === code && x.id !== editing);
   if (dupe) { if (!confirm(`${code} is already in your list. Add one to its quantity instead?`)) return;
     dupe.qty = (dupe.qty || 1) + +document.getElementById("fQty").textContent; save(); dlg.close(); render(); return; }
-  const data = { code, name, hex: document.getElementById("fHex").value,
+  const hex = current ? current.hex : COPIC_HEX(code);
+  const data = { code, name, hex,
     qty: +document.getElementById("fQty").textContent, type: document.getElementById("fType").value,
     own: segState.own, ink: segState.ink, brush: segState.brush, chisel: segState.chisel, notes: document.getElementById("fNotes").value.trim() };
   if (editing) Object.assign(markers.find(x => x.id === editing), data, { id: code });
@@ -585,7 +612,7 @@ document.getElementById("themeBtn").onclick = () => setTheme(document.documentEl
 
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
 
-[["lgMissing","missing"],["lgLow","drop"],["lgDry","dropEmpty"],["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
+[["lgLow","drop"],["lgDry","dropEmpty"],["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
   .forEach(([id, k]) => document.getElementById(id).innerHTML = ICONS[k]);
 render();
 </script>

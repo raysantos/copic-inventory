@@ -18,20 +18,20 @@ Each marker is an object:
   ink: "ok"|"low"|"dry",
   brush: "ok"|"worn"|"broken",
   chisel: "chisel"|"worn"|"fine",
-  own: "have"|"missing",   // missing = lost; dimmed dashed cap, on the shopping list, no refill/nib needs
+  own: "have"|"missing",   // missing = lost: faded dashed cap with no icon, listed on the shopping list, no refill or nib needs
   notes }
 ```
 - Markers in good standing show **no** status icons. Ray asked for the green check to be removed, so only problems get an icon.
 - `100` Black (Bold Primaries) is in the seed as `own: "missing"`. The v5 migration adds it to saved data. Numeric codes are their own family groups ("0" Blender, "100" Black).
-- `SEED` holds Ray's 45 markers, all Sketch with no duplicates. Hex values are approximations, not official Copic values.
+- `SEED` holds Ray's 45 markers, all Sketch with no duplicates. Every hex is the average color of the center of the official copic.jp swatch image. `COPIC_DATA` holds the name and hex for all 358 Sketch colors.
 - If you change the seed, add a migration step in `load()` and bump the `-seed` flag. Otherwise browsers that already have saved data won't pick up the change.
-- Names come from `COPIC`, the official Copic Sketch list (358 colors, scraped from copic.jp/en/color/sketch in Dec 2026; gray codes like `N-0` are stored as `N0`). Code and name are read-only in the app. When adding a marker, Ray picks a code and the name fills in. Unknown codes are rejected.
+- Names come from `COPIC`, the official Copic Sketch list (358 colors, scraped from copic.jp/en/color/sketch in Dec 2026; gray codes like `N-0` are stored as `N0`). Code, name and color are all read-only in the app. When adding a marker, Ray picks a code and the name fills in. Unknown codes are rejected.
 - All 45 markers came from 8 Copic Sketch sets, listed in `SETS` and matched against copic.jp: Blending Basics, Sketching Grays, Bold Primaries, Floral Favorites 1, Perfect Primaries, Portrait, Sea & Sky and Secondary Tones. There are no overlaps between sets. Bold Primaries also contains 100 Black, which Ray lost. It's tracked as missing. The "All sets" filter finds each marker's set from its code, and markers that aren't in any set fall under "Other".
-- Seed flag is now `5`. The v3 migration rewrites saved names from `COPIC`, and v4 renames the misread `Y16` to `Y19` Napoli Yellow (#FEAF03, sampled from the official swatch).
+- Seed flag is now `6`. The v6 migration resets saved colors to the official swatch hex. The v3 migration rewrites saved names from `COPIC`, and v4 renames the misread `Y16` to `Y19` Napoli Yellow (#FEAF03, sampled from the official swatch).
 
 ## UI conventions (Ray's preferences)
 - Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
-- Status shows as small **icons** under each cap: a green check when the marker is fine, plus a drop, empty drop, brush, chisel or fine-nib icon for problems. Don't use text chips like "Good". A legend sits above the grid.
+- Status shows as small **icons** under each cap, but only for problems: a drop, empty drop, brush, chisel or fine-nib icon. A marker in good standing shows nothing, and missing markers have no icon either. Don't use text chips like "Good". A legend sits above the grid.
 - Light/dark mode uses an **icon-only sun/moon toggle** with no label. This is Ray's standard across all his projects.
 - Sorting is by Copic code: families alphabetical, then by number, where leading zeros mean lighter (0000 → 000 → 00 → 0 → 01…).
 
