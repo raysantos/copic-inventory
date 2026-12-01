@@ -253,7 +253,7 @@ const SEED = [
   ["R01","Pinkish Vanilla","#FCE2D6"],["R29","Lipstick Red","#E2262C"],["R43","Bougainvillaea","#EE7B88"],["R46","Strong Red","#DF3F40"],
   ["RV10","Pale Pink","#FBDFE5"],["RV13","Tender Pink","#F4AABB"],["RV69","Peony","#7E3549"],
   ["V04","Lilac","#E2A6D2"],["V05","Marigold","#E2A2CC"],["V09","Violet","#8A5FA7"],
-  ["Y0000","Yellow Fluorite","#FEFDDD"],["Y13","Lemon Yellow","#FAE85A"],["Y15","Cadmium Yellow","#FCD33E"],["Y16","","#FAE04F"],
+  ["Y0000","Yellow Fluorite","#FEFDDD"],["Y13","Lemon Yellow","#FAE85A"],["Y15","Cadmium Yellow","#FCD33E"],["Y19","Napoli Yellow","#FEAF03"],
   ["YG41","Pale Cobalt Green","#D3EDCF"],["YG45","Cobalt Green","#A6D6A6"],
   ["YR61","Spring Orange","#F8C8A6"],["YR68","Orange","#F06B2C"]
 ].map(([code,name,hex,qty]) => ({ id: code, code, name: COPIC[code] ?? name, hex, qty: qty || 1, type: "Sketch",
@@ -289,10 +289,16 @@ function load() {
         s.forEach(m => { if (COPIC[m.code]) m.name = COPIC[m.code]; });
         localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "3");
       }
+      // v4: the "Y16" cap was really Y19 Napoli Yellow
+      if (localStorage.getItem(KEY + "-seed") !== "4") {
+        const y = s.find(m => m.code === "Y16");
+        if (y && !s.some(m => m.code === "Y19")) Object.assign(y, { id: "Y19", code: "Y19", name: COPIC.Y19, hex: "#FEAF03" });
+        localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "4");
+      }
       return s;
     }
   } catch (e) {}
-  try { localStorage.setItem(KEY + "-seed", "3"); } catch (e) {}
+  try { localStorage.setItem(KEY + "-seed", "4"); } catch (e) {}
   return structuredClone(SEED);
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} }
