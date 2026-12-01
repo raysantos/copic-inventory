@@ -61,6 +61,7 @@
     box-shadow: inset 0 -5px 10px rgba(0,0,0,.14), inset 0 4px 8px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.08);
     transition: transform .14s ease; }
   [data-theme="dark"] .cap { box-shadow: inset 0 -5px 10px rgba(0,0,0,.2), inset 0 4px 8px rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08); }
+  .cap.missing { opacity: .38; box-shadow: none; outline: 2px dashed var(--muted); outline-offset: 3px; }
   .card:hover .cap, .card:focus-visible .cap { transform: translateY(-3px) scale(1.03); }
   .cap .code { font-weight: 700; font-size: 19px; letter-spacing: .01em; line-height: 1.05; }
   .cap .name { font-size: 10px; line-height: 1.15; opacity: .85; margin-top: 2px; max-height: 2.3em; overflow: hidden; }
@@ -147,7 +148,7 @@
       <input type="file" id="importFile" accept="application/json" hidden>
     </div>
     <div class="legend">
-      <span><i class="ico ok" id="lgOk"></i>Good</span><span><i class="ico warn" id="lgLow"></i>Ink low</span>
+      <span><i class="ico bad" id="lgMissing"></i>Missing</span><span><i class="ico warn" id="lgLow"></i>Ink low</span>
       <span><i class="ico bad" id="lgDry"></i>Dry</span><span><i class="ico bad" id="lgBrush"></i>Brush nib</span>
       <span><i class="ico warn" id="lgChisel"></i>Chisel worn</span><span><i class="ico info" id="lgFine"></i>Fine nib</span>
     </div>
@@ -176,6 +177,7 @@
           <select id="fType"><option>Sketch</option><option>Ciao</option><option>Classic</option></select>
         </div>
       </div>
+      <div class="field"><label>In collection</label><div class="seg" data-field="own"></div></div>
       <div class="field"><label>Ink</label><div class="seg" data-field="ink"></div></div>
       <div class="field"><label>Brush nib</label><div class="seg" data-field="brush"></div></div>
       <div class="field"><label>Other end</label><div class="seg" data-field="chisel"></div></div>
@@ -256,20 +258,22 @@ const SEED = [
   ["V04","Lilac","#E2A6D2"],["V05","Marigold","#E2A2CC"],["V09","Violet","#8A5FA7"],
   ["Y0000","Yellow Fluorite","#FEFDDD"],["Y13","Lemon Yellow","#FAE85A"],["Y15","Cadmium Yellow","#FCD33E"],["Y19","Napoli Yellow","#FEAF03"],
   ["YG41","Pale Cobalt Green","#D3EDCF"],["YG45","Cobalt Green","#A6D6A6"],
-  ["YR61","Spring Orange","#F8C8A6"],["YR68","Orange","#F06B2C"]
-].map(([code,name,hex,qty]) => ({ id: code, code, name: COPIC[code] ?? name, hex, qty: qty || 1, type: "Sketch",
-  ink: "ok", brush: "ok", chisel: "chisel", notes: "" }));
+  ["YR61","Spring Orange","#F8C8A6"],["YR68","Orange","#F06B2C"],
+  ["100","Black","#1C1B21",1,"missing"] // from Bold Primaries; lost
+].map(([code,name,hex,qty,own]) => ({ id: code, code, name: COPIC[code] ?? name, hex, qty: qty || 1, type: "Sketch",
+  own: own || "have", ink: "ok", brush: "ok", chisel: "chisel", notes: "" }));
 
 const OPTIONS = {
-  ink:    [["ok","Good"],["low","Low"],["dry","Dry"]],
+  own:    [["have","Have it"],["missing","Missing"]],
+  ink:   [["ok","Good"],["low","Low"],["dry","Dry"]],
   brush:  [["ok","Good"],["worn","Frayed"],["broken","Busted"]],
   chisel: [["chisel","Chisel"],["worn","Chisel (worn)"],["fine","Fine nib"]]
 };
 const PRICES = { ink: 5.39, superBrush: 5.83, fine: 5.95 }; // per 12ml bottle / per 3-pack — Dec 2026
 const FAMILY_NAMES = { "0":"Blender", B:"Blue", BG:"Blue Green", BV:"Blue Violet", C:"Cool Gray", E:"Earth", FBG:"Fluorescent", G:"Green",
-  N:"Neutral Gray", R:"Red", RV:"Red Violet", T:"Toner Gray", V:"Violet", W:"Warm Gray", Y:"Yellow", YG:"Yellow Green", YR:"Yellow Red" };
+  N:"Neutral Gray", "100":"Black", "110":"Special Black", R:"Red", RV:"Red Violet", T:"Toner Gray", V:"Violet", W:"Warm Gray", Y:"Yellow", YG:"Yellow Green", YR:"Yellow Red" };
 // The Copic Sketch sets Ray bought, contents per copic.jp/en/product/sketch-set (Dec 2026).
-// Bold Primaries also includes 100 Black, but Ray lost it, so it's left out on purpose.
+// Bold Primaries also includes 100 Black, which Ray lost (tracked as missing).
 const SETS = [
   ["Blending Basics",     "RV10 Y0000 B0000 N1 0"],
   ["Sketching Grays",     "N0 N2 N4 N6 N8"],
@@ -309,18 +313,24 @@ function load() {
         if (y && !s.some(m => m.code === "Y19")) Object.assign(y, { id: "Y19", code: "Y19", name: COPIC.Y19, hex: "#FEAF03" });
         localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "4");
       }
+      // v5: 100 Black from Bold Primaries, tracked as missing
+      if (localStorage.getItem(KEY + "-seed") !== "5") {
+        if (!s.some(m => m.code === "100")) s.push(structuredClone(SEED.find(m => m.code === "100")));
+        localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(KEY + "-seed", "5");
+      }
       return s;
     }
   } catch (e) {}
-  try { localStorage.setItem(KEY + "-seed", "4"); } catch (e) {}
+  try { localStorage.setItem(KEY + "-seed", "5"); } catch (e) {}
   return structuredClone(SEED);
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} }
 
-const familyOf = code => (code.match(/^[A-Z]+/) || ["0"])[0];
-const needsInk = m => m.ink !== "ok";
-const needsBrush = m => m.brush !== "ok";
-const needsAttention = m => needsInk(m) || needsBrush(m) || m.chisel === "worn";
+const familyOf = code => (code.match(/^[A-Z]+/) || [code])[0]; // "0" blender, "100"/"110" blacks get their own group
+const isMissing = m => m.own === "missing";
+const needsInk = m => !isMissing(m) && m.ink !== "ok";
+const needsBrush = m => !isMissing(m) && m.brush !== "ok";
+const needsAttention = m => isMissing(m) || needsInk(m) || needsBrush(m) || m.chisel === "worn";
 function sortKey(code) {
   const fam = familyOf(code), num = code.slice(fam.length);
   // Copic ordering: 0000 < 000 < 00 < 0 < 1 ... ; leading zeros mean lighter
@@ -342,8 +352,9 @@ const jerrys = q => "https://www.jerrysartarama.com/catalogsearch/result/?q=" + 
 
 /* ---------- Render ---------- */
 function render() {
-  const total = markers.reduce((s, m) => s + (m.qty || 1), 0);
-  document.getElementById("subtitle").textContent = `${total} markers · ${markers.length} colors`;
+  const owned = markers.filter(m => !isMissing(m)), missing = markers.length - owned.length;
+  const total = owned.reduce((s, m) => s + (m.qty || 1), 0);
+  document.getElementById("subtitle").textContent = `${total} markers · ${owned.length} colors` + (missing ? ` · ${missing} missing` : "");
 
   const counts = {
     all: markers.length,
@@ -393,21 +404,24 @@ const ICONS = {
   dropEmpty: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M12 3s-6 6.8-6 11a6 6 0 0 0 12 0c0-4.2-6-11-6-11z"/><path d="M4 4l16 16" stroke-linecap="round"/></svg>`,
   brush: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-8.5 8.5"/><path d="M11.5 18.5c-1.5 2-4.5 2.5-7.5 2 .5-3 0-6 2-7.5l5.5-5.5"/></svg>`,
   chisel: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21V9l5-6 5 6v12"/><path d="M7 13h10"/></svg>`,
-  fine: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21V10l3-7 3 7v11"/></svg>`
+  fine: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21V10l3-7 3 7v11"/></svg>`,
+  missing: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.6V15"/><path d="M12 19.5h.01"/></svg>`
 };
 const ico = (cls, svg, label) => `<span class="ico ${cls}" title="${label}" aria-label="${label}">${svg}</span>`;
 function card(m) {
   const st = [];
+  if (isMissing(m)) st.push(ico("bad", ICONS.missing, "Missing"));
+  else {
   if (m.ink === "low") st.push(ico("warn", ICONS.drop, "Ink low"));
   if (m.ink === "dry") st.push(ico("bad", ICONS.dropEmpty, "Dry"));
   if (m.brush === "worn") st.push(ico("warn", ICONS.brush, "Brush frayed"));
   if (m.brush === "broken") st.push(ico("bad", ICONS.brush, "Brush busted"));
   if (m.chisel === "worn") st.push(ico("warn", ICONS.chisel, "Chisel worn"));
   if (m.chisel === "fine") st.push(ico("info", ICONS.fine, "Fine nib"));
-  if (!st.some(x => x.includes("warn") || x.includes("bad"))) st.unshift(ico("ok", ICONS.check, "Good"));
+  }
   const fg = readable(m.hex);
-  return `<button class="card" data-id="${esc(m.id)}" title="${esc(m.code)} ${esc(m.name)}">
-    <div class="cap" style="background:${esc(m.hex)};color:${fg}">
+  return `<button class="card" data-id="${esc(m.id)}" title="${esc(m.code)} ${esc(m.name)}${isMissing(m) ? " (missing)" : ""}">
+    <div class="cap${isMissing(m) ? " missing" : ""}" style="background:${esc(m.hex)};color:${fg}">
       <span class="code">${esc(m.code)}</span>${m.name ? `<span class="name">${esc(m.name)}</span>` : ""}
       ${m.qty > 1 ? `<span class="qty">×${m.qty}</span>` : ""}
     </div>
@@ -421,13 +435,21 @@ function renderShop() {
   const brushPacks = Math.ceil(brushCount / 3);
   const fineWanted = markers.filter(m => m.chisel === "fine" && m.type === "Sketch").length;
   const inkCost = inkList.length * PRICES.ink, brushCost = brushPacks * PRICES.superBrush;
+  const missingList = markers.filter(isMissing).sort(cmp);
   const el = document.getElementById("shop");
 
-  if (!inkList.length && !brushCount) {
+  if (!inkList.length && !brushCount && !missingList.length) {
     el.innerHTML = `<div class="empty">Nothing to buy. Tap a marker and mark its ink or brush nib to build your list.</div>`;
     return;
   }
   let html = "";
+  if (missingList.length) {
+    html += `<h3 class="section-title">Replace missing markers</h3><div class="list">` +
+      missingList.map(m => `<div class="row"><div class="sw" style="background:${esc(m.hex)}"></div>
+        <div class="what"><b>${esc(m.code)} ${esc(m.name)}</b><span>Copic ${esc(m.type || "Sketch")}${setOf(m.code) ? ` · from ${esc(setOf(m.code))}` : ""}</span></div>
+        <a href="${jerrys("Copic " + (m.type || "Sketch") + " " + m.code)}" target="_blank" rel="noopener">Jerry's ↗</a>
+        <span class="price">—</span></div>`).join("") + `</div>`;
+  }
   if (inkList.length) {
     html += `<h3 class="section-title">Various Ink refills (12 ml)</h3><div class="list">` +
       inkList.map(m => `<div class="row"><div class="sw" style="background:${esc(m.hex)}"></div>
@@ -442,13 +464,15 @@ function renderShop() {
         <a href="${jerrys("Copic Super Brush nib")}" target="_blank" rel="noopener">Jerry's ↗</a>
         <span class="price">${money(brushCost)}</span></div></div>`;
   }
-  html += `<div class="list" style="margin-top:14px"><div class="total"><span>Estimated total</span><span>${money(inkCost + brushCost)}</span></div></div>
+  html += (inkCost + brushCost ? `<div class="list" style="margin-top:14px"><div class="total"><span>Estimated total</span><span>${money(inkCost + brushCost)}</span></div></div>` : "") + `
     <p class="note">Prices are Jerry's Artarama, Dec 2026, before shipping. Ink ships UPS ground with a one-time hazmat fee, so order everything at once.
+    ${missingList.length ? `Replacement markers aren't in the total; check the price at Jerry's.` : ""}
     ${fineWanted ? `You've marked ${fineWanted} marker${fineWanted > 1 ? "s" : ""} for fine nibs (Sketch only, ${money(PRICES.fine)}/3-pack), which aren't included above.` : ""}</p>
     <button class="btn" id="copyList">Copy list</button>`;
   el.innerHTML = html;
   document.getElementById("copyList").onclick = () => {
     const lines = [];
+    if (missingList.length) lines.push("Copic markers to replace: " + missingList.map(m => m.code).join(", "));
     if (inkList.length) lines.push("Copic Various Ink (12ml): " + inkList.map(m => m.code).join(", "));
     if (brushCount) lines.push(`Copic Super Brush nibs: ${brushPacks} × 3-pack`);
     navigator.clipboard.writeText(lines.join("\n")).then(() => toast("Copied"), () => toast("Couldn't copy"));
@@ -481,7 +505,7 @@ function openDialog(m) {
   document.getElementById("fQty").textContent = d.qty;
   document.getElementById("fType").value = d.type || "Sketch";
   document.getElementById("fNotes").value = d.notes || "";
-  Object.assign(segState, { ink: d.ink, brush: d.brush, chisel: d.chisel });
+  Object.assign(segState, { own: d.own || "have", ink: d.ink, brush: d.brush, chisel: d.chisel });
   document.getElementById("delBtn").style.visibility = m ? "visible" : "hidden";
   buildSegs(); paintSwatch();
   dlg.showModal();
@@ -512,7 +536,7 @@ document.getElementById("dlgForm").onsubmit = e => {
     dupe.qty = (dupe.qty || 1) + +document.getElementById("fQty").textContent; save(); dlg.close(); render(); return; }
   const data = { code, name, hex: document.getElementById("fHex").value,
     qty: +document.getElementById("fQty").textContent, type: document.getElementById("fType").value,
-    ink: segState.ink, brush: segState.brush, chisel: segState.chisel, notes: document.getElementById("fNotes").value.trim() };
+    own: segState.own, ink: segState.ink, brush: segState.brush, chisel: segState.chisel, notes: document.getElementById("fNotes").value.trim() };
   if (editing) Object.assign(markers.find(x => x.id === editing), data, { id: code });
   else markers.push({ id: code, ...data });
   save(); dlg.close(); render(); toast(editing ? `Saved ${code}` : `Added ${code}`);
@@ -561,7 +585,7 @@ document.getElementById("themeBtn").onclick = () => setTheme(document.documentEl
 
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
 
-[["lgOk","check"],["lgLow","drop"],["lgDry","dropEmpty"],["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
+[["lgMissing","missing"],["lgLow","drop"],["lgDry","dropEmpty"],["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
   .forEach(([id, k]) => document.getElementById(id).innerHTML = ICONS[k]);
 render();
 </script>

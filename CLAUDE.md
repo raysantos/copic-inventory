@@ -18,13 +18,16 @@ Each marker is an object:
   ink: "ok"|"low"|"dry",
   brush: "ok"|"worn"|"broken",
   chisel: "chisel"|"worn"|"fine",
+  own: "have"|"missing",   // missing = lost; dimmed dashed cap, on the shopping list, no refill/nib needs
   notes }
 ```
+- Markers in good standing show **no** status icons. Ray asked for the green check to be removed, so only problems get an icon.
+- `100` Black (Bold Primaries) is in the seed as `own: "missing"`. The v5 migration adds it to saved data. Numeric codes are their own family groups ("0" Blender, "100" Black).
 - `SEED` holds Ray's 45 markers, all Sketch with no duplicates. Hex values are approximations, not official Copic values.
 - If you change the seed, add a migration step in `load()` and bump the `-seed` flag. Otherwise browsers that already have saved data won't pick up the change.
 - Names come from `COPIC`, the official Copic Sketch list (358 colors, scraped from copic.jp/en/color/sketch in Dec 2026; gray codes like `N-0` are stored as `N0`). Code and name are read-only in the app. When adding a marker, Ray picks a code and the name fills in. Unknown codes are rejected.
-- All 45 markers came from 8 Copic Sketch sets, listed in `SETS` and matched against copic.jp: Blending Basics, Sketching Grays, Bold Primaries, Floral Favorites 1, Perfect Primaries, Portrait, Sea & Sky and Secondary Tones. There are no overlaps between sets. Bold Primaries also contains 100 Black, but Ray lost it, so it's left out of the inventory on purpose. The "All sets" filter finds each marker's set from its code, and markers that aren't in any set fall under "Other".
-- Seed flag is now `4`. The v3 migration rewrites saved names from `COPIC`, and v4 renames the misread `Y16` to `Y19` Napoli Yellow (#FEAF03, sampled from the official swatch).
+- All 45 markers came from 8 Copic Sketch sets, listed in `SETS` and matched against copic.jp: Blending Basics, Sketching Grays, Bold Primaries, Floral Favorites 1, Perfect Primaries, Portrait, Sea & Sky and Secondary Tones. There are no overlaps between sets. Bold Primaries also contains 100 Black, which Ray lost. It's tracked as missing. The "All sets" filter finds each marker's set from its code, and markers that aren't in any set fall under "Other".
+- Seed flag is now `5`. The v3 migration rewrites saved names from `COPIC`, and v4 renames the misread `Y16` to `Y19` Napoli Yellow (#FEAF03, sampled from the official swatch).
 
 ## UI conventions (Ray's preferences)
 - Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
