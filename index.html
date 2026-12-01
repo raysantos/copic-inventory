@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Copic Inventory</title>
+<meta name="theme-color" content="#f6f4f0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='22' y='4' width='20' height='56' rx='10' fill='%23e3242b'/><rect x='22' y='4' width='20' height='16' rx='8' fill='%23222'/></svg>">
+<style>
+  :root {
+    --bg: #f6f4f0; --surface: #ffffff; --surface-2: #efece6; --text: #1d1c1a; --muted: #6f6b64;
+    --line: #e2ddd4; --accent: #1d1c1a; --accent-text: #fff;
+    --ok: #2f8a57; --warn: #c98a12; --bad: #c8382e;
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.05);
+  }
+  [data-theme="dark"] {
+    --bg: #141413; --surface: #1e1d1b; --surface-2: #282724; --text: #f1efea; --muted: #a09b92;
+    --line: #34322e; --accent: #f1efea; --accent-text: #141413;
+    --ok: #5cc08a; --warn: #e6b04a; --bad: #ef6b60;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
+
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  header h1 { font-size: 22px; letter-spacing: -.01em; margin: 0; flex: 1; }
+  header h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
+    display: grid; place-items: center; cursor: pointer; }
+  .icon-btn svg { width: 20px; height: 20px; }
+  .icon-btn:hover { background: var(--surface-2); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; text-align: left; }
+  .stat b { display: block; font-size: 22px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .stat.active { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .stat .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+  .tabs { display: flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 999px; width: fit-content; margin-bottom: 14px; }
+  .tabs button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+  .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .toolbar input[type=search], .toolbar select { height: 40px; border: 1px solid var(--line); background: var(--surface);
+    border-radius: 10px; padding: 0 12px; }
+  .toolbar input[type=search] { flex: 1; min-width: 180px; }
+  .btn { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+  .family { margin: 22px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .family::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: pointer;
+    text-align: left; padding: 0; box-shadow: var(--shadow); transition: transform .12s ease; position: relative; }
+  .card:hover { transform: translateY(-2px); }
+  .swatch { height: 64px; border-bottom: 1px solid var(--line); position: relative; }
+  .swatch .qty { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; padding: 1px 7px; border-radius: 999px; }
+  .card .body { padding: 9px 11px 11px; }
+  .card .code { font-weight: 700; font-size: 16px; }
+  .card .name { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; min-height: 20px; }
+  .chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
+  .chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); } .chip.info { color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 50px 0; }
+
+  /* Shopping list */
+  .list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .sw { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); flex: none; }
+  .row .what { flex: 1; min-width: 0; }
+  .row .what b { display: block; }
+  .row .what span { color: var(--muted); font-size: 13px; }
+  .row .price { font-variant-numeric: tabular-nums; }
+  .row a { color: inherit; font-size: 13px; }
+  .total { display: flex; justify-content: space-between; padding: 14px; font-weight: 700; background: var(--surface-2); }
+  .note { color: var(--muted); font-size: 13px; margin: 10px 2px; }
+  .section-title { font-size: 15px; margin: 22px 0 8px; }
+
+  /* Dialog */
+  dialog { border: 0; border-radius: 18px; padding: 0; width: min(440px, 94vw); background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .dlg-swatch { height: 90px; display: flex; align-items: flex-end; padding: 12px 16px; }
+  .dlg-swatch b { font-size: 26px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .dlg-body { padding: 16px; display: grid; gap: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .05em; }
+  .field input, .field textarea, .field select { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 11px; }
+  .field textarea { min-height: 64px; resize: vertical; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: var(--bg); padding: 8px 4px; cursor: pointer; font-size: 13px; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--accent); color: var(--accent-text); }
+  .stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: fit-content; }
+  .stepper button { width: 38px; height: 38px; border: 0; background: var(--bg); cursor: pointer; font-size: 18px; }
+  .stepper span { width: 40px; text-align: center; font-weight: 600; }
+  .dlg-actions { display: flex; gap: 8px; justify-content: space-between; padding: 0 16px 16px; }
+  .btn.danger { color: var(--bad); }
+
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--accent); color: var(--accent-text);
+    padding: 10px 16px; border-radius: 999px; transition: transform .25s ease; z-index: 50; font-size: 14px; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 600px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    .swatch { height: 52px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Copic Inventory<small id="subtitle"></small></h1>
+    <button class="icon-btn" id="themeBtn" aria-label="Toggle light and dark mode"></button>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="markers">Markers</button>
+    <button data-tab="shop">Shopping list</button>
+  </div>
+
+  <section id="markersView">
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Search code or name (e.g. N4, blue)">
+      <select id="familyFilter"><option value="">All families</option></select>
+      <button class="btn primary" id="addBtn">+ Add marker</button>
+      <button class="btn" id="exportBtn">Export</button>
+      <button class="btn" id="importBtn">Import</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+    <div id="grid"></div>
+  </section>
+
+  <section id="shopView" hidden>
+    <div id="shop"></div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <div class="dlg-swatch" id="dlgSwatch"><b id="dlgTitle"></b></div>
+    <div class="dlg-body">
+      <div class="two">
+        <div class="field"><label>Code</label><input id="fCode" required placeholder="e.g. BG13"></div>
+        <div class="field"><label>Color</label><input id="fHex" type="color"></div>
+      </div>
+      <div class="field"><label>Name</label><input id="fName" placeholder="e.g. Mint Green"></div>
+      <div class="two">
+        <div class="field"><label>Quantity</label>
+          <div class="stepper"><button type="button" id="qMinus">−</button><span id="fQty">1</span><button type="button" id="qPlus">+</button></div>
+        </div>
+        <div class="field"><label>Type</label>
+          <select id="fType"><option>Sketch</option><option>Ciao</option><option>Classic</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Ink</label><div class="seg" data-field="ink"></div></div>
+      <div class="field"><label>Brush nib</label><div class="seg" data-field="brush"></div></div>
+      <div class="field"><label>Other end</label><div class="seg" data-field="chisel"></div></div>
+      <div class="field"><label>Notes</label><textarea id="fNotes" placeholder="Optional"></textarea></div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn danger" id="delBtn">Delete</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn" id="cancelBtn">Cancel</button>
+        <button type="submit" class="btn primary" id="saveBtn">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Seed data: Ray's markers from the photo (Dec 2026) ---------- */
+const SEED = [
+  ["0","Colorless Blender","#FFFFFF"],
+  ["B0000","Pale Celestine","#EEF8FD"],["B00","Frost Blue","#D9EFF4"],["B04","Tahitian Blue","#3EB3E3"],
+  ["B24","Sky","#8BCDEA"],["B28","Royal Blue","#2E62B0"],["B29","Ultramarine","#1350A4"],
+  ["BG10","Cool Shadow","#DAEEEC"],["BG13","Mint Green","#A6DCCF"],["BG72","Ice Ocean","#72A2A6"],["BG78","Bronze","#3F504D"],
+  ["E000","Pale Fruit Pink","#FEF3EA"],["E00","Cotton Pearl","#FCEEE2",2],["E11","Barley Beige","#FAD3B6"],
+  ["E15","Dark Suntan","#ECA07A"],["E18","Copper","#8A523E"],["E29","Burnt Umber","#7C4434"],["E93","Tea Rose","#F9CBBC"],
+  ["G02","Spectrum Green","#78C99E"],["G09","Veronese Green","#2E9A5E"],["G28","Ocean Green","#1F5C40"],
+  ["N0","Neutral Gray No. 0","#ECEDEC"],["N1","Neutral Gray No. 1","#E1E2E2"],["N2","Neutral Gray No. 2","#D6D7D8"],
+  ["N4","Neutral Gray No. 4","#BCBDBF"],["N6","Neutral Gray No. 6","#9C9DA1"],["N8","Neutral Gray No. 8","#76777B"],
+  ["R01","Pinkish Vanilla","#FCE2D6"],["R29","Lipstick Red","#E2262C"],["R43","Bougainvillaea","#EE7B88"],["R46","Strong Red","#DF3F40"],
+  ["RV10","Pale Pink","#FBDFE5"],["RV13","Tender Pink","#F4AABB",2],["RV69","Peony","#7E3549"],
+  ["V04","Lilac","#E2A6D2"],["V09","Violet","#8A5FA7"],
+  ["Y0000","Yellow Fluorite","#FEFDDD"],["Y13","Lemon Yellow","#FAE85A"],["Y15","Cadmium Yellow","#FCD33E"],
+  ["YG41","Pale Cobalt Green","#D3EDCF"],["YG45","Cobalt Green","#A6D6A6"],
+  ["YR61","Spring Orange","#F8C8A6"],["YR68","Orange","#F06B2C"]
+].map(([code,name,hex,qty]) => ({ id: code, code, name, hex, qty: qty || 1, type: "Sketch",
+  ink: "ok", brush: "ok", chisel: "chisel", notes: "" }));
+
+const OPTIONS = {
+  ink:    [["ok","Good"],["low","Low"],["dry","Dry"]],
+  brush:  [["ok","Good"],["worn","Frayed"],["broken","Busted"]],
+  chisel: [["chisel","Chisel"],["worn","Chisel (worn)"],["fine","Fine nib"]]
+};
+const PRICES = { ink: 5.39, superBrush: 5.83, fine: 5.95 }; // per 12ml bottle / per 3-pack — Dec 2026
+const FAMILY_NAMES = { "0":"Blender", B:"Blue", BG:"Blue Green", BV:"Blue Violet", C:"Cool Gray", E:"Earth", FBG:"Fluorescent", G:"Green",
+  N:"Neutral Gray", R:"Red", RV:"Red Violet", T:"Toner Gray", V:"Violet", W:"Warm Gray", Y:"Yellow", YG:"Yellow Green", YR:"Yellow Red" };
+const KEY = "copic-inventory-v1";
+
+/* ---------- State ---------- */
+let markers = load();
+let filter = { q: "", family: "", status: "" };
+let editing = null;
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) return s; } catch (e) {}
+  return structuredClone(SEED);
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} }
+
+const familyOf = code => (code.match(/^[A-Z]+/) || ["0"])[0];
+const needsInk = m => m.ink !== "ok";
+const needsBrush = m => m.brush !== "ok";
+const needsAttention = m => needsInk(m) || needsBrush(m) || m.chisel === "worn";
+function sortKey(code) {
+  const fam = familyOf(code), num = code.slice(fam.length);
+  // Copic ordering: 0000 < 000 < 00 < 0 < 1 ... ; leading zeros mean lighter
+  const zeros = (num.match(/^0+/) || [""])[0].length;
+  const val = parseInt(num, 10) || 0;
+  return [fam, num === "" ? -10 : (val === 0 ? -zeros : val)];
+}
+function cmp(a, b) {
+  const [fa, na] = sortKey(a.code), [fb, nb] = sortKey(b.code);
+  return fa === fb ? na - nb : fa.localeCompare(fb);
+}
+function readable(hex) {
+  const c = hex.replace("#",""); const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
+  return (r*299 + g*587 + b*114) / 1000 > 150 ? "#1d1c1a" : "#ffffff";
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const money = n => "$" + n.toFixed(2);
+const jerrys = q => "https://www.jerrysartarama.com/catalogsearch/result/?q=" + encodeURIComponent(q);
+
+/* ---------- Render ---------- */
+function render() {
+  const total = markers.reduce((s, m) => s + (m.qty || 1), 0);
+  document.getElementById("subtitle").textContent = `${total} markers · ${markers.length} colors`;
+
+  const counts = {
+    all: markers.length,
+    attention: markers.filter(needsAttention).length,
+    ink: markers.filter(needsInk).length,
+    brush: markers.filter(needsBrush).length
+  };
+  const stats = [
+    ["", counts.all, "All colors", ""],
+    ["attention", counts.attention, "Need attention", "var(--warn)"],
+    ["ink", counts.ink, "Need ink", "var(--bad)"],
+    ["brush", counts.brush, "Need brush nib", "var(--bad)"]
+  ];
+  document.getElementById("stats").innerHTML = stats.map(([k, n, label, color]) =>
+    `<button class="stat ${filter.status === k ? "active" : ""}" data-status="${k}"><b>${n}</b><span>${color ? `<i class="dot" style="background:${color}"></i>` : ""}${label}</span></button>`).join("");
+
+  const fams = [...new Set(markers.map(m => familyOf(m.code)))].sort();
+  const sel = document.getElementById("familyFilter");
+  sel.innerHTML = `<option value="">All families</option>` + fams.map(f => `<option value="${f}" ${f === filter.family ? "selected" : ""}>${f === "0" ? "0" : f} — ${FAMILY_NAMES[f] || f}</option>`).join("");
+
+  const q = filter.q.trim().toLowerCase();
+  const shown = markers.filter(m =>
+    (!q || m.code.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || (FAMILY_NAMES[familyOf(m.code)] || "").toLowerCase().includes(q)) &&
+    (!filter.family || familyOf(m.code) === filter.family) &&
+    (!filter.status || (filter.status === "attention" ? needsAttention(m) : filter.status === "ink" ? needsInk(m) : needsBrush(m)))
+  ).sort(cmp);
+
+  const grid = document.getElementById("grid");
+  if (!shown.length) { grid.innerHTML = `<div class="empty">No markers match.</div>`; renderShop(); return; }
+  const groups = {};
+  shown.forEach(m => (groups[familyOf(m.code)] ||= []).push(m));
+  grid.innerHTML = Object.keys(groups).sort().map(f => `
+    <div class="family">${f === "0" ? "" : f + " · "}${FAMILY_NAMES[f] || f}</div>
+    <div class="grid">${groups[f].map(card).join("")}</div>`).join("");
+  renderShop();
+}
+
+function card(m) {
+  const chips = [];
+  if (m.ink === "low") chips.push(`<span class="chip warn">Ink low</span>`);
+  if (m.ink === "dry") chips.push(`<span class="chip bad">Dry</span>`);
+  if (m.brush === "worn") chips.push(`<span class="chip warn">Brush frayed</span>`);
+  if (m.brush === "broken") chips.push(`<span class="chip bad">Brush busted</span>`);
+  if (m.chisel === "worn") chips.push(`<span class="chip warn">Chisel worn</span>`);
+  if (m.chisel === "fine") chips.push(`<span class="chip info">Fine nib</span>`);
+  if (m.type && m.type !== "Sketch") chips.push(`<span class="chip info">${esc(m.type)}</span>`);
+  if (!chips.length) chips.push(`<span class="chip ok">Good</span>`);
+  return `<button class="card" data-id="${esc(m.id)}">
+    <div class="swatch" style="background:${esc(m.hex)}">${m.qty > 1 ? `<span class="qty">×${m.qty}</span>` : ""}</div>
+    <div class="body"><div class="code">${esc(m.code)}</div><div class="name">${esc(m.name || "—")}</div><div class="chips">${chips.join("")}</div></div>
+  </button>`;
+}
+
+function renderShop() {
+  const inkList = markers.filter(needsInk).sort(cmp);
+  const brushCount = markers.filter(m => needsBrush(m) && m.type !== "Classic").length;
+  const brushPacks = Math.ceil(brushCount / 3);
+  const fineWanted = markers.filter(m => m.chisel === "fine" && m.type === "Sketch").length;
+  const inkCost = inkList.length * PRICES.ink, brushCost = brushPacks * PRICES.superBrush;
+  const el = document.getElementById("shop");
+
+  if (!inkList.length && !brushCount) {
+    el.innerHTML = `<div class="empty">Nothing to buy. Tap a marker and mark its ink or brush nib to build your list.</div>`;
+    return;
+  }
+  let html = "";
+  if (inkList.length) {
+    html += `<h3 class="section-title">Various Ink refills (12 ml)</h3><div class="list">` +
+      inkList.map(m => `<div class="row"><div class="sw" style="background:${esc(m.hex)}"></div>
+        <div class="what"><b>${esc(m.code)} ${esc(m.name)}</b><span>${m.ink === "dry" ? "Dry" : "Low"}${m.qty > 1 ? ` · you have ${m.qty}` : ""}</span></div>
+        <a href="${jerrys("Copic Various Ink " + m.code)}" target="_blank" rel="noopener">Jerry's ↗</a>
+        <span class="price">${money(PRICES.ink)}</span></div>`).join("") + `</div>`;
+  }
+  if (brushCount) {
+    html += `<h3 class="section-title">Super Brush replacement nibs</h3><div class="list">
+      <div class="row"><div class="sw" style="background:var(--surface-2)"></div>
+        <div class="what"><b>${brushPacks} pack${brushPacks > 1 ? "s" : ""} of 3</b><span>${brushCount} marker${brushCount > 1 ? "s need" : " needs"} a new brush nib (Sketch &amp; Ciao fit)</span></div>
+        <a href="${jerrys("Copic Super Brush nib")}" target="_blank" rel="noopener">Jerry's ↗</a>
+        <span class="price">${money(brushCost)}</span></div></div>`;
+  }
+  html += `<div class="list" style="margin-top:14px"><div class="total"><span>Estimated total</span><span>${money(inkCost + brushCost)}</span></div></div>
+    <p class="note">Prices are Jerry's Artarama, Dec 2026, before shipping. Ink ships UPS ground with a one-time hazmat fee, so order everything at once.
+    ${fineWanted ? `You've marked ${fineWanted} marker${fineWanted > 1 ? "s" : ""} for fine nibs (Sketch only, ${money(PRICES.fine)}/3-pack), which aren't included above.` : ""}</p>
+    <button class="btn" id="copyList">Copy list</button>`;
+  el.innerHTML = html;
+  document.getElementById("copyList").onclick = () => {
+    const lines = [];
+    if (inkList.length) lines.push("Copic Various Ink (12ml): " + inkList.map(m => m.code).join(", "));
+    if (brushCount) lines.push(`Copic Super Brush nibs: ${brushPacks} × 3-pack`);
+    navigator.clipboard.writeText(lines.join("\n")).then(() => toast("Copied"), () => toast("Couldn't copy"));
+  };
+}
+
+/* ---------- Dialog ---------- */
+const dlg = document.getElementById("dlg");
+const segState = {};
+function buildSegs() {
+  document.querySelectorAll(".seg").forEach(seg => {
+    const f = seg.dataset.field;
+    seg.innerHTML = OPTIONS[f].map(([v, l]) => `<button type="button" data-v="${v}" class="${segState[f] === v ? "on" : ""}">${l}</button>`).join("");
+    seg.onclick = e => { const b = e.target.closest("button"); if (!b) return; segState[f] = b.dataset.v; buildSegs(); };
+  });
+}
+function paintSwatch() {
+  const hex = document.getElementById("fHex").value;
+  const sw = document.getElementById("dlgSwatch");
+  sw.style.background = hex; sw.style.color = readable(hex);
+  document.getElementById("dlgTitle").textContent = document.getElementById("fCode").value.toUpperCase() || "New marker";
+}
+function openDialog(m) {
+  editing = m ? m.id : null;
+  const d = m || { code: "", name: "", hex: "#cccccc", qty: 1, type: "Sketch", ink: "ok", brush: "ok", chisel: "chisel", notes: "" };
+  document.getElementById("fCode").value = d.code;
+  document.getElementById("fName").value = d.name;
+  document.getElementById("fHex").value = d.hex;
+  document.getElementById("fQty").textContent = d.qty;
+  document.getElementById("fType").value = d.type || "Sketch";
+  document.getElementById("fNotes").value = d.notes || "";
+  Object.assign(segState, { ink: d.ink, brush: d.brush, chisel: d.chisel });
+  document.getElementById("delBtn").style.visibility = m ? "visible" : "hidden";
+  buildSegs(); paintSwatch();
+  dlg.showModal();
+}
+document.getElementById("fHex").oninput = paintSwatch;
+document.getElementById("fCode").oninput = paintSwatch;
+document.getElementById("qMinus").onclick = () => { const s = document.getElementById("fQty"); s.textContent = Math.max(1, +s.textContent - 1); };
+document.getElementById("qPlus").onclick = () => { const s = document.getElementById("fQty"); s.textContent = +s.textContent + 1; };
+document.getElementById("cancelBtn").onclick = () => dlg.close();
+document.getElementById("delBtn").onclick = () => {
+  const m = markers.find(x => x.id === editing);
+  if (m && confirm(`Remove ${m.code} from your inventory?`)) { markers = markers.filter(x => x.id !== editing); save(); dlg.close(); render(); toast(`Removed ${m.code}`); }
+};
+document.getElementById("dlgForm").onsubmit = e => {
+  e.preventDefault();
+  const code = document.getElementById("fCode").value.trim().toUpperCase();
+  if (!code) return;
+  const dupe = markers.find(x => x.code === code && x.id !== editing);
+  if (dupe) { if (!confirm(`${code} is already in your list. Add one to its quantity instead?`)) return;
+    dupe.qty = (dupe.qty || 1) + +document.getElementById("fQty").textContent; save(); dlg.close(); render(); return; }
+  const data = { code, name: document.getElementById("fName").value.trim(), hex: document.getElementById("fHex").value,
+    qty: +document.getElementById("fQty").textContent, type: document.getElementById("fType").value,
+    ink: segState.ink, brush: segState.brush, chisel: segState.chisel, notes: document.getElementById("fNotes").value.trim() };
+  if (editing) Object.assign(markers.find(x => x.id === editing), data, { id: code });
+  else markers.push({ id: code, ...data });
+  save(); dlg.close(); render(); toast(editing ? `Saved ${code}` : `Added ${code}`);
+};
+
+/* ---------- Events ---------- */
+document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
+document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (!s) return;
+  filter.status = filter.status === s.dataset.status ? "" : s.dataset.status; showTab("markers"); render(); };
+document.getElementById("search").oninput = e => { filter.q = e.target.value; render(); };
+document.getElementById("familyFilter").onchange = e => { filter.family = e.target.value; render(); };
+document.getElementById("addBtn").onclick = () => openDialog(null);
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  document.getElementById("markersView").hidden = t !== "markers";
+  document.getElementById("shopView").hidden = t !== "shop";
+}
+document.getElementById("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: "copic-inventory", version: 1, exported: new Date().toISOString(), markers }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `copic-inventory-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+};
+document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
+document.getElementById("importFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = JSON.parse(await f.text()); const list = Array.isArray(d) ? d : d.markers;
+    if (!Array.isArray(list)) throw 0; markers = list; save(); render(); toast(`Imported ${list.length} colors`);
+  } catch (err) { toast("That file isn't a Copic Inventory export"); }
+  e.target.value = "";
+};
+
+/* ---------- Theme (sun/moon, icon only) ---------- */
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.getElementById("themeBtn").innerHTML = t === "dark" ? SUN : MOON;
+  document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#141413" : "#f6f4f0";
+  try { localStorage.setItem(KEY + "-theme", t); } catch (e) {}
+}
+let savedTheme = null; try { savedTheme = localStorage.getItem(KEY + "-theme"); } catch (e) {}
+setTheme(savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+document.getElementById("themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
+
+render();
+</script>
+</body>
+</html>
