@@ -1,0 +1,47 @@
+# Copic Inventory: project context
+
+A small web app for Ray's Copic marker collection. It tracks which colors he owns, marks markers that are dry or have busted nibs, and builds a shopping list of refills and nibs.
+
+- **Live:** https://raysantos.github.io/copic-inventory/
+- **Repo:** raysantos/copic-inventory (public). GitHub Pages deploys from `main` / root.
+- **Deploy:** push to `main`. Pages rebuilds in about 1–2 minutes; hard-refresh (Cmd+Shift+R) to see the change.
+
+## Stack
+- The whole app is one file, `index.html`: HTML, CSS and vanilla JS, with no build step and no dependencies. Keep it that way unless there's a real reason not to.
+- Data is stored in `localStorage` under the key `copic-inventory-v1`. The theme goes in `copic-inventory-v1-theme`, and a seed migration flag in `copic-inventory-v1-seed`.
+- Export and Import use JSON (`{ app, version, exported, markers: [...] }`).
+
+## Data model
+Each marker is an object:
+```js
+{ id, code, name, hex, qty, type: "Sketch"|"Ciao"|"Classic",
+  ink: "ok"|"low"|"dry",
+  brush: "ok"|"worn"|"broken",
+  chisel: "chisel"|"worn"|"fine",
+  notes }
+```
+- `SEED` holds Ray's 45 markers, all Sketch with no duplicates. Hex values are approximations, not official Copic values.
+- If you change the seed, add a migration step in `load()` and bump the `-seed` flag. Otherwise browsers that already have saved data won't pick up the change.
+- `Y16` has no name yet. Ray can fill it in from the app.
+
+## UI conventions (Ray's preferences)
+- Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
+- Status shows as small **icons** under each cap: a green check when the marker is fine, plus a drop, empty drop, brush, chisel or fine-nib icon for problems. Don't use text chips like "Good". A legend sits above the grid.
+- Light/dark mode uses an **icon-only sun/moon toggle** with no label. This is Ray's standard across all his projects.
+- Sorting is by Copic code: families alphabetical, then by number, where leading zeros mean lighter (0000 → 000 → 00 → 0 → 01…).
+
+## Shopping list logic
+- Ink refills: every marker with `ink` set to low or dry gets one bottle of Copic Various Ink, 12 ml.
+- Brush nibs: markers with `brush` set to worn or broken, excluding Classic markers, are counted and rounded up to Super Brush 3-packs.
+- Fine nibs (Sketch only) are mentioned in a note but not included in the total.
+- Prices live in `PRICES`. They're Jerry's Artarama prices as of Dec 2026: ink $5.39, Super Brush 3-pack $5.83, fine 3-pack $5.95. Links go to Jerry's search.
+
+## Ideas not built yet
+- A sort toggle: by code (current), light to dark within each family, or by hue (one rainbow strip, useful for picking blending groups).
+- Sync across phone and Mac via Supabase, like Ray's rss-reader. Right now each device keeps its own copy.
+- Marking colors he wants to buy (a wishlist) separately from colors he owns.
+- Blending-group suggestions (for example, same family with nearby numbers).
+
+## Working with Ray
+- He prefers terminal and command-line work on his Mac; don't take over his screen.
+- Commit with clear messages and push to `main` when a change is done.
