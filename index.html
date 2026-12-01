@@ -54,7 +54,7 @@
 
   .family { margin: 22px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
   .family::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
   #grid { margin-top: 28px; }
   .card { background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .cap { position: relative; width: 100%; max-width: 132px; aspect-ratio: 132 / 83; border-radius: 60px;
@@ -68,6 +68,7 @@
   .cap .name { font-size: 10px; line-height: 1.15; opacity: .85; margin-top: 2px; max-height: 2.3em; overflow: hidden; }
   .cap .qty { position: absolute; bottom: 6%; font-size: 10px; font-weight: 600; opacity: .8; }
   .status { display: flex; gap: 4px; height: 20px; align-items: center; }
+  .status:empty { display: none; }
   .ico { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
   .ico svg { width: 12px; height: 12px; }
   .ico.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
@@ -119,7 +120,7 @@
 
   @media (max-width: 600px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
-    .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px 8px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
     .cap .code { font-size: 16px; } .cap .name { font-size: 9px; }
   }
 </style>
