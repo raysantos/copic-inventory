@@ -32,6 +32,7 @@ Each marker is an object:
 ## UI conventions (Ray's preferences)
 - Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
 - Status shows as small **icons** under each cap, but only for problems: a drop, empty drop, brush, chisel or fine-nib icon. A marker in good standing shows nothing, and missing markers have no icon either. Don't use text chips like "Good". A legend sits above the grid.
+- The title is in **Eurostile Extended** caps, close to the 1987 Copic logo. It's served from Ray's Adobe Fonts web project `zoa7qil` (domains: raysantos.github.io, localhost, 127.0.0.1), with Michroma from Google Fonts as the fallback. Light mode uses a neutral grey background (`#f2f2f2`).
 - Light/dark mode uses an **icon-only sun/moon toggle** with no label. This is Ray's standard across all his projects.
 - A **sticky top bar** (`#topbar`) holds the tabs, search, family and set filters; the title and stats scroll away. On phones (≤600px) it is two compact rows (full-width tabs, then search + "Family"/"Set" dropdowns), with 16px inputs so iOS doesn't zoom. Filters hide on the Shopping list tab.
 - The grid is **one continuous grid with no family headings**. Use the family and set dropdowns to narrow it.
