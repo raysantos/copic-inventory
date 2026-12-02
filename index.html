@@ -461,11 +461,13 @@ const jerrys = q => "https://www.jerrysartarama.com/catalogsearch/result/?q=" + 
 function render() {
   const owned = markers.filter(m => !isMissing(m)), missing = markers.length - owned.length;
   const total = owned.reduce((s, m) => s + (m.qty || 1), 0);
-  document.getElementById("subtitle").textContent = `${total} markers · ${owned.length} colors` + (missing ? ` · ${missing} missing` : "");
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  document.getElementById("subtitle").textContent = `You have ${plural(markers.length, "marker", "markers")}.` +
+    (missing ? ` ${plural(missing, "marker is", "markers are")} missing.` : "");
 
   const counts = {
     all: markers.length,
-    attention: markers.filter(needsAttention).length,
+    attention: markers.filter(m => !isMissing(m) && needsAttention(m)).length,
     ink: markers.filter(needsInk).length,
     brush: markers.filter(needsBrush).length
   };
@@ -475,7 +477,8 @@ function render() {
     ["ink", counts.ink, "Need ink", "var(--bad)"],
     ["brush", counts.brush, "Need brush nib", "var(--bad)"]
   ];
-  document.getElementById("stats").innerHTML = stats.map(([k, n, label, color]) =>
+  // Problem cards only appear once a marker is actually marked that way.
+  document.getElementById("stats").innerHTML = stats.filter(([k, n]) => !k || n > 0 || filter.status === k).map(([k, n, label, color]) =>
     `<button class="stat ${filter.status === k ? "active" : ""}" data-status="${k}"><b>${n}</b><span>${color ? `<i class="dot" style="background:${color}"></i>` : ""}${label}</span></button>`).join("");
 
   const fams = [...new Set(markers.map(m => familyOf(m.code)))].sort();
@@ -492,7 +495,7 @@ function render() {
     (!q || m.code.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || (FAMILY_NAMES[familyOf(m.code)] || "").toLowerCase().includes(q) || setOf(m.code).toLowerCase().includes(q)) &&
     (!filter.family || familyOf(m.code) === filter.family) &&
     (!filter.set || (setOf(m.code) || "Other") === filter.set) &&
-    (!filter.status || (filter.status === "attention" ? needsAttention(m) : filter.status === "ink" ? needsInk(m) : needsBrush(m)))
+    (!filter.status || (filter.status === "attention" ? !isMissing(m) && needsAttention(m) : filter.status === "ink" ? needsInk(m) : needsBrush(m)))
   ).sort(wheelCmp);
 
   const grid = document.getElementById("grid");
