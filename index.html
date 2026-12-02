@@ -51,6 +51,7 @@
     border-bottom: 1px solid transparent; }
   .topbar.stuck { border-bottom-color: var(--line); }
   .topbar.shop .filters { display: none; }
+  .topbar.acrea .filters select { display: none; }
   .tabs { display: flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 999px; width: fit-content; }
   .tabs button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); white-space: nowrap; }
   .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
@@ -78,6 +79,9 @@
   .card:hover .cap, .card:focus-visible .cap { transform: translateY(-3px) scale(1.03); }
   .cap .code { font-weight: 700; font-size: 19px; letter-spacing: .01em; line-height: 1.05; }
   .cap .name { font-size: 10px; line-height: 1.15; opacity: .85; margin-top: 2px; max-height: 2.3em; overflow: hidden; }
+  .cap.acrea .code { font-size: 14px; font-weight: 600; line-height: 1.15; padding: 0 12px; }
+  .cap.metal::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(125deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.4) 100%); }
   .cap .qty { position: absolute; bottom: 6%; font-size: 10px; font-weight: 600; opacity: .8; }
   .status { display: flex; gap: 4px; height: 20px; align-items: center; }
   .status:empty { display: none; }
@@ -157,7 +161,7 @@
     header { margin-bottom: 12px; }
     #grid { margin-top: 18px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-    .cap .code { font-size: 16px; } .cap .name { font-size: 9px; }
+    .cap .code { font-size: 16px; } .cap .name { font-size: 9px; } .cap.acrea .code { font-size: 12px; padding: 0 8px; }
   }
 </style>
 </head>
@@ -173,6 +177,7 @@
   <div class="topbar" id="topbar">
     <div class="tabs" role="tablist">
       <button class="on" data-tab="markers">Markers</button>
+      <button data-tab="acrea">Acrea</button>
       <button data-tab="shop">Shopping list</button>
     </div>
     <div class="filters">
@@ -195,6 +200,11 @@
       <span><i class="ico warn" id="lgChisel"></i>Chisel worn</span><span><i class="ico info" id="lgFine"></i>Fine nib</span>
     </div>
     <div id="grid"></div>
+  </section>
+
+  <section id="acreaView" hidden>
+    <p class="note" style="margin-top:0">Copic acrea paint markers, all 48 colors from copic.jp. Metallics have a sheen. Tap one to mark it missing, drying or dry.</p>
+    <div id="acreaGrid"></div>
   </section>
 
   <section id="shopView" hidden>
@@ -228,6 +238,25 @@
       <div style="display:flex;gap:8px">
         <button type="button" class="btn" id="cancelBtn">Cancel</button>
         <button type="submit" class="btn primary" id="saveBtn">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="adlg">
+  <form method="dialog" id="aForm">
+    <div class="dlg-swatch" id="aSwatch"><b id="aTitle"></b>
+      <button type="button" class="dlg-x" id="aCloseX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="field"><label>In collection</label><div class="seg" data-field="aown"></div></div>
+      <div class="field"><label>Paint</label><div class="seg" data-field="aink"></div></div>
+      <div class="field"><label>Notes</label><textarea id="aNotes" placeholder="Optional"></textarea></div>
+    </div>
+    <div class="dlg-actions">
+      <span></span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn" id="aCancel">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
       </div>
     </div>
   </form>
@@ -327,11 +356,32 @@ const SEED = [
 ].map(([code,name,hex,qty,own]) => ({ id: code, code, name: COPIC[code] ?? name, hex: COPIC_HEX(code) ?? hex, qty: qty || 1, type: "Sketch",
   own: own || "have", ink: "ok", brush: "ok", chisel: "chisel", notes: "" }));
 
+/* ---------- Copic acrea paint markers: all 48 colors on copic.jp/en/color/acrea (Dec 2026), in copic.jp order.
+   Hex is the median of the paint stroke on the white half of each official swatch (pale colors sampled finer). 1 = metallic. ---------- */
+const ACREA_DATA = [
+  ["Snow White","#F7F7F4"],["Rich Black","#000000"],["Cool Gray","#9DAFC7"],["Sepia","#936251"],["Gold","#D5B41E",1],
+  ["Silver","#DDDDDC",1],["Flamingo Pink","#FD98EA"],["Tomato Red","#F23E4D"],["Mandarin Orange","#FF8737"],
+  ["Lemon Yellow","#FFE468"],["Leaf Green","#49BA81"],["Sky Blue","#2F7BE3"],["Lilac","#BBA3E4"],["Coral Pink","#FF919D"],
+  ["Custard Beige","#FFC7A6"],["Cream Yellow","#FFFBBD"],["Apple Green","#B1EE8F"],["Turquoise Blue","#8AD2E1"],
+  ["Pansy","#7A64B8"],["Dark Rose","#E55E94"],["Red Bean","#AE4D46"],["Mustard Yellow","#E8B93F"],["Peacock Green","#4B9CA6"],
+  ["Indigo Blue","#394B6B"],["Aurora Green","#71A999",1],["Evergreen","#1C4C40"],["Moss Green","#5F6C2B"],["Pistachio","#EEEDCD"],
+  ["Almond Beige","#B9A595"],["Walnut","#683931"],["Stardust Gray","#929392",1],["Sparkle Red","#CC534F",1],
+  ["Berry Wine","#72314B"],["Cappuccino","#D9BD91"],["Honey Butter","#FFFFE0"],["Ash Blue","#BCCDE3"],
+  ["Cosmic Violet","#A886D9",1],["Shiny Blue","#5C8FD2",1],["Carbon Black","#594D52"],["Midnight Indigo","#342F53"],
+  ["Graphite","#A3AAAC"],["Cloud Gray","#DDE0E7"],["Pearl","#EDEAE2",1],["Dusty Pink","#D6C5CA"],["Cotton Pink","#FEDFE5"],
+  ["Light Purple","#D8D7F2"],["Pale Sky","#DEF4F5"],["Misty Mint","#E0F6D7"]
+];
+const ACREA_SEED = ACREA_DATA.map(([name, hex, metal]) => ({ id: "acrea:" + name.toLowerCase().replace(/ /g, "-"), name, hex,
+  metallic: !!metal, own: "have", ink: "ok", notes: "" }));
+const AKEY = "copic-inventory-v1-acrea"; // separate list, so the Sketch data and its migrations are untouched
+
 const OPTIONS = {
   own:    [["have","Have it"],["missing","Missing"]],
   ink:   [["ok","Good"],["low","Low"],["dry","Dry"]],
   brush:  [["ok","Good"],["worn","Frayed"],["broken","Busted"]],
-  chisel: [["chisel","Chisel"],["worn","Chisel (worn)"],["fine","Fine nib"]]
+  chisel: [["chisel","Chisel"],["worn","Chisel (worn)"],["fine","Fine nib"]],
+  aown:   [["have","Have it"],["missing","Missing"]],
+  aink:   [["ok","Good"],["low","Drying"],["dry","Dry"]]
 };
 const PRICES = { ink: 5.39, superBrush: 5.83, fine: 5.95 }; // per 12ml bottle / per 3-pack — Dec 2026
 // Jerry's Artarama product pages (Dec 2026). Codes not listed here fall back to a Jerry's search.
@@ -372,6 +422,7 @@ const KEY = "copic-inventory-v1";
 
 /* ---------- State ---------- */
 let markers = load();
+let acrea = loadAcrea();
 let filter = { q: "", family: "", set: "", status: "" };
 let editing = null;
 
@@ -412,6 +463,12 @@ function load() {
   try { localStorage.setItem(KEY + "-seed", "6"); } catch (e) {}
   return structuredClone(SEED);
 }
+function loadAcrea() {
+  try { const s = JSON.parse(localStorage.getItem(AKEY)); if (Array.isArray(s)) return s; } catch (e) {}
+  return structuredClone(ACREA_SEED);
+}
+function saveAcrea() { try { localStorage.setItem(AKEY, JSON.stringify(acrea)); } catch (e) {} }
+const acreaNeedsReplacing = a => a.own === "missing" || a.ink !== "ok"; // acrea can't be refilled
 function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} }
 
 const familyOf = code => (code.match(/^[A-Z]+/) || [code])[0]; // "0" blender, "100"/"110" blacks get their own group
@@ -462,8 +519,9 @@ function render() {
   const owned = markers.filter(m => !isMissing(m)), missing = markers.length - owned.length;
   const total = owned.reduce((s, m) => s + (m.qty || 1), 0);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  document.getElementById("subtitle").textContent = `You have ${plural(markers.length, "marker", "markers")}.` +
-    (missing ? ` ${plural(missing, "marker is", "markers are")} missing.` : "");
+  const missingAll = missing + acrea.filter(a => a.own === "missing").length;
+  document.getElementById("subtitle").textContent = `You have ${markers.length} Sketch and ${plural(acrea.length, "acrea marker", "acrea markers")}.` +
+    (missingAll ? ` ${plural(missingAll, "marker is", "markers are")} missing.` : "");
 
   const counts = {
     all: markers.length,
@@ -498,6 +556,7 @@ function render() {
     (!filter.status || (filter.status === "attention" ? !isMissing(m) && needsAttention(m) : filter.status === "ink" ? needsInk(m) : needsBrush(m)))
   ).sort(wheelCmp);
 
+  renderAcrea(q);
   const grid = document.getElementById("grid");
   if (!shown.length) { grid.innerHTML = `<div class="empty">No markers match.</div>`; renderShop(); return; }
   // One continuous grid in color-wheel order, with no family headings (Ray's preference)
@@ -535,6 +594,26 @@ function card(m) {
   </button>`;
 }
 
+function acreaCard(a) {
+  const st = [];
+  if (a.own !== "missing") {
+    if (a.ink === "low") st.push(ico("warn", ICONS.drop, "Drying"));
+    if (a.ink === "dry") st.push(ico("bad", ICONS.dropEmpty, "Dry"));
+  }
+  const miss = a.own === "missing";
+  return `<button class="card" data-id="${esc(a.id)}" title="acrea ${esc(a.name)}${a.metallic ? " (metallic)" : ""}${miss ? " (missing)" : ""}">
+    <div class="cap acrea${a.metallic ? " metal" : ""}${miss ? " missing" : ""}" style="background:${esc(a.hex)};color:${readable(a.hex)}">
+      <span class="code">${esc(a.name)}</span>${a.metallic ? `<span class="name">Metallic</span>` : ""}
+    </div>
+    <div class="status">${st.join("")}</div>
+  </button>`;
+}
+function renderAcrea(q) {
+  const shown = acrea.filter(a => !q || a.name.toLowerCase().includes(q) || (a.metallic && "metallic".includes(q)))
+    .sort((a, b) => { const ka = wheelKey(a), kb = wheelKey(b); return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || a.name.localeCompare(b.name); });
+  document.getElementById("acreaGrid").innerHTML = shown.length ? `<div class="grid">${shown.map(acreaCard).join("")}</div>` : `<div class="empty">No acrea colors match.</div>`;
+}
+
 function renderShop() {
   const inkList = markers.filter(needsInk).sort(cmp);
   const brushCount = markers.filter(m => needsBrush(m) && m.type !== "Classic").length;
@@ -543,9 +622,10 @@ function renderShop() {
   const inkCost = inkList.length * PRICES.ink, brushCost = brushPacks * PRICES.superBrush;
   const missingList = markers.filter(isMissing).sort(cmp);
   const chiselList = markers.filter(m => !isMissing(m) && m.chisel === "worn" && m.type !== "Classic").sort(cmp);
+  const acreaList = acrea.filter(acreaNeedsReplacing);
   const el = document.getElementById("shop");
 
-  if (!inkList.length && !brushCount && !missingList.length && !chiselList.length && !fineWanted) {
+  if (!inkList.length && !brushCount && !missingList.length && !chiselList.length && !fineWanted && !acreaList.length) {
     el.innerHTML = `<div class="empty">Nothing to buy. Tap a marker and mark its ink or brush nib to build your list.</div>`;
     return;
   }
@@ -555,6 +635,13 @@ function renderShop() {
       missingList.map(m => `<div class="row"><div class="sw" style="background:${esc(m.hex)}"></div>
         <div class="what"><b>${esc(m.code)} ${esc(m.name)}</b><span>Copic ${esc(m.type || "Sketch")}${setOf(m.code) ? ` · from ${esc(setOf(m.code))}` : ""}</span></div>
         <a href="${SHOP.marker[m.code] && (m.type || "Sketch") === "Sketch" ? JERRYS + SHOP.marker[m.code] : jerrys("Copic " + (m.type || "Sketch") + " " + m.code)}" target="_blank" rel="noopener">Buy ↗</a>
+        <span class="price">—</span></div>`).join("") + `</div>`;
+  }
+  if (acreaList.length) {
+    html += `<h3 class="section-title">Replace acrea markers</h3><div class="list">` +
+      acreaList.map(a => `<div class="row"><div class="sw" style="background:${esc(a.hex)}"></div>
+        <div class="what"><b>${esc(a.name)}</b><span>Copic acrea${a.metallic ? " metallic" : ""} · ${a.own === "missing" ? "Missing" : a.ink === "dry" ? "Dry" : "Drying"}</span></div>
+        <a href="${jerrys("Copic acrea " + a.name)}" target="_blank" rel="noopener">Buy ↗</a>
         <span class="price">—</span></div>`).join("") + `</div>`;
   }
   if (inkList.length) {
@@ -584,13 +671,14 @@ function renderShop() {
   }
   html += (inkCost + brushCost ? `<div class="list" style="margin-top:14px"><div class="total"><span>Estimated total</span><span>${money(inkCost + brushCost)}</span></div></div>` : "") + `
     <p class="note">Prices are Jerry's Artarama, Dec 2026, before shipping. Ink ships UPS ground with a one-time hazmat fee, so order everything at once.
-    ${missingList.length || chiselList.length ? `Items priced "—" aren't in the total; check the price at Jerry's.` : ""}
+    ${missingList.length || chiselList.length || acreaList.length ? `Items priced "—" aren't in the total; check the price at Jerry's.` : ""}
     ${fineWanted ? `Fine nibs aren't in the total either.` : ""}</p>
     <button class="btn" id="copyList">Copy list</button>`;
   el.innerHTML = html;
   document.getElementById("copyList").onclick = () => {
     const lines = [];
     if (missingList.length) lines.push("Copic markers to replace: " + missingList.map(m => m.code).join(", "));
+    if (acreaList.length) lines.push("Copic acrea markers to replace: " + acreaList.map(a => a.name).join(", "));
     if (inkList.length) lines.push("Copic Various Ink (12ml): " + inkList.map(m => m.code).join(", "));
     if (brushCount) lines.push(`Copic Super Brush nibs: ${brushPacks} × 3-pack`);
     if (chiselList.length) lines.push("Copic Medium Broad nibs (10-pack) for: " + chiselList.map(m => m.code).join(", "));
@@ -670,6 +758,31 @@ document.getElementById("dlgForm").onsubmit = e => {
   save(); dlg.close(); render(); toast(editing ? `Saved ${code}` : `Added ${code}`);
 };
 
+/* ---------- acrea dialog ---------- */
+const adlg = document.getElementById("adlg");
+let aEditing = null;
+function openAcrea(a) {
+  aEditing = a.id;
+  const sw = document.getElementById("aSwatch");
+  sw.style.background = a.hex; sw.style.color = readable(a.hex);
+  document.getElementById("aTitle").textContent = a.name + (a.metallic ? " · metallic" : "");
+  document.getElementById("aNotes").value = a.notes || "";
+  Object.assign(segState, { aown: a.own || "have", aink: a.ink || "ok" });
+  buildSegs(); adlg.showModal();
+}
+document.getElementById("acreaGrid").onclick = e => { const c = e.target.closest(".card"); if (c) openAcrea(acrea.find(a => a.id === c.dataset.id)); };
+document.getElementById("aCancel").onclick = () => adlg.close();
+document.getElementById("aCloseX").onclick = () => adlg.close();
+let aDownOnBackdrop = false;
+adlg.addEventListener("pointerdown", e => { aDownOnBackdrop = e.target === adlg; });
+adlg.addEventListener("click", e => { if (e.target === adlg && aDownOnBackdrop) adlg.close(); aDownOnBackdrop = false; });
+document.getElementById("aForm").onsubmit = e => {
+  e.preventDefault();
+  const a = acrea.find(x => x.id === aEditing); if (!a) return;
+  Object.assign(a, { own: segState.aown, ink: segState.aink, notes: document.getElementById("aNotes").value.trim() });
+  saveAcrea(); adlg.close(); render(); toast(`Saved ${a.name}`);
+};
+
 /* ---------- Events ---------- */
 document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
 document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (!s) return;
@@ -683,16 +796,21 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab
 const topbar = document.getElementById("topbar");
 addEventListener("scroll", () => topbar.classList.toggle("stuck", topbar.getBoundingClientRect().top <= 0 && scrollY > 0), { passive: true });
 const narrow = matchMedia("(max-width: 600px)");
-const setHint = () => document.getElementById("search").placeholder = narrow.matches ? "Search code or name" : "Search code or name (e.g. N4, blue)";
+const setHint = () => document.getElementById("search").placeholder = document.getElementById("topbar").classList.contains("acrea")
+  ? (narrow.matches ? "Search acrea" : "Search acrea colors (e.g. pink, metallic)")
+  : narrow.matches ? "Search code or name" : "Search code or name (e.g. N4, blue)";
 narrow.addEventListener("change", () => { setHint(); render(); }); setHint();
 function showTab(t) {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   document.getElementById("markersView").hidden = t !== "markers";
+  document.getElementById("acreaView").hidden = t !== "acrea";
   document.getElementById("shopView").hidden = t !== "shop";
   document.getElementById("topbar").classList.toggle("shop", t === "shop");
+  document.getElementById("topbar").classList.toggle("acrea", t === "acrea");
+  setHint();
 }
 document.getElementById("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: "copic-inventory", version: 1, exported: new Date().toISOString(), markers }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ app: "copic-inventory", version: 1, exported: new Date().toISOString(), markers, acrea }, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = `copic-inventory-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
 };
@@ -700,7 +818,9 @@ document.getElementById("importBtn").onclick = () => document.getElementById("im
 document.getElementById("importFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try { const d = JSON.parse(await f.text()); const list = Array.isArray(d) ? d : d.markers;
-    if (!Array.isArray(list)) throw 0; markers = list; save(); render(); toast(`Imported ${list.length} colors`);
+    if (!Array.isArray(list)) throw 0; markers = list; save();
+    if (Array.isArray(d.acrea)) { acrea = d.acrea; saveAcrea(); }
+    render(); toast(`Imported ${list.length} colors` + (Array.isArray(d.acrea) ? ` and ${d.acrea.length} acrea` : ""));
   } catch (err) { toast("That file isn't a Copic Inventory export"); }
   e.target.value = "";
 };
