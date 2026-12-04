@@ -32,6 +32,7 @@ Each marker is an object:
 - Seed flag is now `6`. The v6 migration resets saved colors to the official swatch hex. The v3 migration rewrites saved names from `COPIC`, and v4 renames the misread `Y16` to `Y19` Napoli Yellow (#FEAF03, sampled from the official swatch).
 
 ## UI conventions (Ray's preferences)
+- Caps are **flat**: no 3D inset shading or drop shadow, just a 1px hairline (Ray asked, Dec 2026).
 - Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
 - **Ink low or dry shows on the cap itself**: the color fades toward white from the top of the cap down (vertical, like the ink level dropping) (low: only the top half fades; dry: the whole cap is washed out and desaturated, so the two read clearly apart; same in both themes), with text color picked from the faded color. Ray asked for this instead of drop icons (Dec 2026). Acrea "Drying"/"Dry" use the same fade.
 - Nib problems show as small **icons** under each cap, but only for problems: a brush, chisel or fine-nib icon. A marker in good standing shows nothing, and missing markers have no icon either. Don't use text chips like "Good". A legend sits above the grid.
