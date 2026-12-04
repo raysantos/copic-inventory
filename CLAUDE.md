@@ -34,7 +34,7 @@ Each marker is an object:
 ## UI conventions (Ray's preferences)
 - Caps are **flat**: no 3D inset shading or drop shadow, just a 1px hairline (Ray asked, Dec 2026).
 - Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
-- **Ink level shows on the cap itself, like a tank**: full is solid color; low fills only the bottom ~27% (kept below the code and name text) and dry a bottom sliver (~10%), with a hard ink line and a pale tint of the color above it. No gradients and no drop icons (Ray, Dec 2026). Acrea "Drying"/"Dry" use the same levels.
+- **Ink level shows on the cap itself, like a tank**: full is solid color; low fills the bottom half and dry a bottom sliver (~10%), with a hard ink line and a pale tint of the color above it. No gradients and no drop icons (Ray, Dec 2026). Acrea "Drying"/"Dry" use the same levels.
 - Nib problems show as small **icons** under each cap, but only for problems: a brush, chisel or fine-nib icon. A marker in good standing shows nothing, and missing markers have no icon either. Don't use text chips like "Good". A legend sits above the grid.
 - The title is in **Eurostile Extended** caps, close to the 1987 Copic logo. It's served from Ray's Adobe Fonts web project `zoa7qil` (domains: raysantos.github.io, localhost, 127.0.0.1), with Michroma from Google Fonts as the fallback. Light mode uses a neutral grey background (`#f2f2f2`).
 - Light/dark mode uses an **icon-only sun/moon toggle** with no label. This is Ray's standard across all his projects.

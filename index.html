@@ -82,11 +82,11 @@
      with a pale tint of the same color above it. No gradients (Ray's call). */
   .cap.low, .cap.dry { overflow: hidden; } /* the cap's rounded shape clips the empty part */
   .cap.low::before, .cap.dry::before { content: ""; position: absolute; background: rgba(250,250,250,.78); pointer-events: none; }
-  .cap.low::before { inset: 0 0 27% 0; } /* about a quarter left; the line stays below the text */
+  .cap.low::before { inset: 0 0 50% 0; } /* half left */
   .cap.dry::before { inset: 0 0 10% 0; } /* a sliver left */
   .cap.low > span, .cap.dry > span { position: relative; }
   .lg-fade { display: inline-block; width: 22px; height: 13px; border-radius: 7px; vertical-align: -2px; margin-right: 5px; background: #e0505f; }
-  .lg-fade.low { background: linear-gradient(180deg, #f6cdd1 66%, #e0505f 66%); }
+  .lg-fade.low { background: linear-gradient(180deg, #f6cdd1 50%, #e0505f 50%); }
   .lg-fade.dry { background: linear-gradient(180deg, #f6cdd1 88%, #e0505f 88%); }
   .cap.missing { opacity: .38; box-shadow: none; outline: 2px dashed var(--muted); outline-offset: 3px; }
   .card:hover .cap, .card:focus-visible .cap { transform: translateY(-3px) scale(1.03); }
@@ -623,7 +623,7 @@ function card(m) {
   const fg = isMissing(m) ? readable(m.hex) : fadedFg(m.hex, m.ink);
   return `<button class="card" data-id="${esc(m.id)}" title="${esc(m.code)} ${esc(m.name)}${isMissing(m) ? " (missing)" : m.ink === "low" ? " (ink low)" : m.ink === "dry" ? " (dry)" : ""}">
     <div class="cap${isMissing(m) ? " missing" : m.ink === "low" ? " low" : m.ink === "dry" ? " dry" : ""}" style="background:${esc(m.hex)};color:${fg}">
-      <span class="code">${esc(m.code)}</span>${m.name ? `<span class="name">${esc(m.name)}</span>` : ""}
+      <span class="code">${esc(m.code)}</span>${m.name ? `<span class="name"${!isMissing(m) && m.ink === "low" ? ` style="color:${readable(m.hex)}"` : ""}>${esc(m.name)}</span>` : ""}
       ${m.qty > 1 ? `<span class="qty">×${m.qty}</span>` : ""}
     </div>
     <div class="status">${st.join("")}</div>
@@ -635,7 +635,7 @@ function acreaCard(a) {
   const miss = a.own === "missing";
   return `<button class="card" data-id="${esc(a.id)}" title="acrea ${esc(a.name)}${a.metallic ? " (metallic)" : ""}${miss ? " (missing)" : ""}">
     <div class="cap acrea${a.metallic ? " metal" : ""}${miss ? " missing" : a.ink === "low" ? " low" : a.ink === "dry" ? " dry" : ""}" style="background:${esc(a.hex)};color:${miss ? readable(a.hex) : fadedFg(a.hex, a.ink)}">
-      <span class="code">${esc(a.name)}</span>${a.metallic ? `<span class="name">Metallic</span>` : ""}
+      <span class="code">${esc(a.name)}</span>${a.metallic ? `<span class="name"${!miss && a.ink === "low" ? ` style="color:${readable(a.hex)}"` : ""}>Metallic</span>` : ""}
     </div>
     <div class="status">${st.join("")}</div>
   </button>`;
