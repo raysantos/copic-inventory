@@ -36,6 +36,9 @@
     display: grid; place-items: center; cursor: pointer; }
   .icon-btn svg { width: 20px; height: 20px; }
   .icon-btn:hover { background: var(--surface-2); }
+  #syncBtn.off { color: var(--muted); }
+  #syncBtn.err { color: #d9534f; }
+  .sync-msg { font-size: 13px; color: var(--muted); margin: 0; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
   .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; text-align: left; }
@@ -169,6 +172,7 @@
 <div class="wrap">
   <header>
     <h1>Copic Inventory<small id="subtitle"></small></h1>
+    <button class="icon-btn off" id="syncBtn" aria-label="Sync"></button>
     <button class="icon-btn" id="themeBtn" aria-label="Toggle light and dark mode"></button>
   </header>
 
@@ -257,6 +261,26 @@
       <div style="display:flex;gap:8px">
         <button type="button" class="btn" id="aCancel">Cancel</button>
         <button type="submit" class="btn primary">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sdlg">
+  <form method="dialog" id="sForm">
+    <div class="dlg-body">
+      <b style="font-size:17px">Sync</b>
+      <p class="sync-msg" id="sMsg"></p>
+      <div id="sFields">
+        <div class="field"><label for="sEmail">Email</label><input type="email" id="sEmail" autocomplete="username" required></div>
+        <div class="field" style="margin-top:10px"><label for="sPass">Password</label><input type="password" id="sPass" autocomplete="current-password" required></div>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <span></span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn" id="sCancel">Close</button>
+        <button type="submit" class="btn primary" id="sGo">Sign in</button>
       </div>
     </div>
   </form>
@@ -467,9 +491,9 @@ function loadAcrea() {
   try { const s = JSON.parse(localStorage.getItem(AKEY)); if (Array.isArray(s)) return s; } catch (e) {}
   return structuredClone(ACREA_SEED);
 }
-function saveAcrea() { try { localStorage.setItem(AKEY, JSON.stringify(acrea)); } catch (e) {} }
+function saveAcrea() { try { localStorage.setItem(AKEY, JSON.stringify(acrea)); } catch (e) {} pushSoon(); }
 const acreaNeedsReplacing = a => a.own === "missing" || a.ink !== "ok"; // acrea can't be refilled
-function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} pushSoon(); }
 
 const familyOf = code => (code.match(/^[A-Z]+/) || [code])[0]; // "0" blender, "100"/"110" blacks get their own group
 const isMissing = m => m.own === "missing";
@@ -825,6 +849,92 @@ document.getElementById("importFile").onchange = async e => {
   e.target.value = "";
 };
 
+/* ---------- Cloud sync (Supabase, same project and account as Ray's rss-reader) ----------
+   One row per user in public.copic_inventory { markers, acrea }. RLS limits it to the signed-in user.
+   The cloud copy wins when the app opens or comes back to the front; every save pushes it up. */
+const SB = "https://wanmrygwqwolrjexymps.supabase.co";
+const SB_KEY = "sb_publishable_eIBhFpIVe1zWPhhN3KBs5g_IGGmh9D6";
+const AUTH_KEY = KEY + "-auth";
+let auth = null; try { auth = JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) {}
+let pushTimer = null, syncState = auth ? "ok" : "off";
+const CLOUD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z"/></svg>`;
+const CLOUD_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z"/><path d="M3 3l18 18"/></svg>`;
+function setSync(st) {
+  syncState = st;
+  const b = document.getElementById("syncBtn");
+  b.innerHTML = st === "off" ? CLOUD_OFF : CLOUD;
+  b.className = "icon-btn" + (st === "off" ? " off" : st === "err" ? " err" : "");
+  b.title = st === "off" ? "Not syncing. Sign in to save across devices" : st === "err" ? "Sync problem. Tap for details" : "Synced";
+}
+function setAuth(a) { auth = a; try { a ? localStorage.setItem(AUTH_KEY, JSON.stringify(a)) : localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+async function authCall(grant, body) {
+  const r = await fetch(`${SB}/auth/v1/token?grant_type=${grant}`, { method: "POST",
+    headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error_description || d.msg || d.message || "Sign-in failed");
+  return { access_token: d.access_token, refresh_token: d.refresh_token,
+    expires_at: Date.now() + (d.expires_in || 3600) * 1000, email: d.user && d.user.email };
+}
+async function token() {
+  if (!auth) return null;
+  if (Date.now() > auth.expires_at - 60000) {
+    try { setAuth({ ...(await authCall("refresh_token", { refresh_token: auth.refresh_token })), email: auth.email }); }
+    catch (e) { setAuth(null); setSync("off"); toast("Signed out. Sign in again to sync"); return null; }
+  }
+  return auth.access_token;
+}
+async function rest(method, body) {
+  const t = await token(); if (!t) return null;
+  const r = await fetch(`${SB}/rest/v1/copic_inventory` + (method === "GET" ? "?select=markers,acrea,updated_at" : ""), { method,
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${t}`, "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal" }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error(`Sync failed (${r.status})`);
+  return method === "GET" ? r.json() : true;
+}
+async function push() {
+  clearTimeout(pushTimer); pushTimer = null;
+  if (!auth) return;
+  try { await rest("POST", { markers, acrea, updated_at: new Date().toISOString() }); setSync("ok"); }
+  catch (e) { setSync("err"); }
+}
+function pushSoon() { if (!auth) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, 500); }
+async function pull() {
+  if (!auth || pushTimer) return;
+  try {
+    const rows = await rest("GET"); if (!rows) return;
+    if (!rows.length) { await push(); return; } // first device to sign in uploads its copy
+    const row = rows[0];
+    if (Array.isArray(row.markers) && row.markers.length) { markers = row.markers; localStorage.setItem(KEY, JSON.stringify(markers)); }
+    if (Array.isArray(row.acrea) && row.acrea.length) { acrea = row.acrea; localStorage.setItem(AKEY, JSON.stringify(acrea)); }
+    setSync("ok"); render();
+  } catch (e) { setSync("err"); }
+}
+const sdlg = document.getElementById("sdlg");
+function openSync() {
+  const on = !!auth;
+  document.getElementById("sFields").hidden = on;
+  document.getElementById("sMsg").textContent = on
+    ? (syncState === "err" ? `Signed in as ${auth.email || "you"}, but the last sync failed. Check your connection.` : `Synced as ${auth.email || "you"}. Changes save to the cloud and show up on your other devices.`)
+    : "Sign in with your rss-reader account so your markers save across your phone and Mac. Until then, changes stay on this device only.";
+  document.getElementById("sGo").textContent = on ? "Sign out" : "Sign in";
+  sdlg.showModal();
+}
+document.getElementById("syncBtn").onclick = openSync;
+document.getElementById("sCancel").onclick = () => sdlg.close();
+document.getElementById("sForm").onsubmit = async e => {
+  e.preventDefault();
+  if (auth) { setAuth(null); setSync("off"); sdlg.close(); toast("Signed out. Changes stay on this device"); return; }
+  const go = document.getElementById("sGo"); go.disabled = true;
+  try {
+    setAuth(await authCall("password", { email: document.getElementById("sEmail").value.trim(), password: document.getElementById("sPass").value }));
+    document.getElementById("sPass").value = "";
+    sdlg.close(); await pull(); toast("Signed in. Syncing");
+  } catch (err) { document.getElementById("sMsg").textContent = err.message; }
+  go.disabled = false;
+};
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
+setSync(syncState);
+
 /* ---------- Theme (sun/moon, icon only) ---------- */
 const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;
@@ -843,6 +953,7 @@ function toast(msg) { const t = document.getElementById("toast"); t.textContent 
 [["lgLow","drop"],["lgDry","dropEmpty"],["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
   .forEach(([id, k]) => document.getElementById(id).innerHTML = ICONS[k]);
 render();
+pull();
 </script>
 </body>
 </html>

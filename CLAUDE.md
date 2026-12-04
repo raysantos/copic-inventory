@@ -8,6 +8,7 @@ A small web app for Ray's Copic marker collection. It tracks which colors he own
 
 ## Stack
 - The whole app is one file, `index.html`: HTML, CSS and vanilla JS, with no build step and no dependencies. Keep it that way unless there's a real reason not to.
+- **Cloud sync (Dec 2026):** the cloud button next to the theme toggle signs in with Ray's rss-reader Supabase account (project `wanmrygwqwolrjexymps`, email + password, plain `fetch`, no SDK). Data lives in one row per user in `public.copic_inventory` (`user_id`, `markers` jsonb, `acrea` jsonb, `updated_at`), with owner-only RLS and no anon grants. On open and whenever the tab comes back to the front, the cloud copy replaces the local one. Every `save()`/`saveAcrea()` pushes after 500 ms (last write wins). The session is kept in `copic-inventory-v1-auth`. localStorage is still the offline cache.
 - Data is stored in `localStorage` under the key `copic-inventory-v1`. The theme goes in `copic-inventory-v1-theme`, and a seed migration flag in `copic-inventory-v1-seed`.
 - Export and Import use JSON (`{ app, version, exported, markers: [...] }`).
 
@@ -48,7 +49,6 @@ Each marker is an object:
 
 ## Ideas not built yet
 - A sort toggle: by code (current), light to dark within each family, or by hue (one rainbow strip, useful for picking blending groups).
-- Sync across phone and Mac via Supabase, like Ray's rss-reader. Right now each device keeps its own copy.
 - Marking colors he wants to buy (a wishlist) separately from colors he owns.
 - Blending-group suggestions (for example, same family with nearby numbers).
 
