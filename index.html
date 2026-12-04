@@ -100,9 +100,15 @@
   /* Nib problems are badges pinned to the cap's top-right corner, out of the layout flow,
      so every row and column keeps the same spacing whether or not a marker has a problem. */
   .card { position: relative; }
-  .status { position: absolute; top: -5px; right: max(-5px, calc(50% - 72px)); display: flex; gap: 3px; z-index: 2; pointer-events: none; }
+  .status { position: absolute; top: 1px; right: max(5px, calc(50% - 59px)); display: flex; gap: 2px; z-index: 2; pointer-events: none; }
   .status:empty { display: none; }
-  .status .ico { background: var(--surface); box-shadow: 0 0 0 1.5px currentColor, 0 1px 3px rgba(0,0,0,.25); }
+  /* Solid badges tucked into the cap's corner, with a ring in the page color to cut them out cleanly */
+  .status .ico { width: 22px; height: 22px; color: #fff; box-shadow: 0 0 0 2px var(--bg); }
+  .legend .ico { width: 20px; height: 20px; }
+  :is(.status, .legend) .ico svg { width: 13px; height: 13px; }
+  :is(.status, .legend) .ico.warn { background: var(--warn); color: #fff; }
+  :is(.status, .legend) .ico.bad { background: var(--bad); color: #fff; }
+  :is(.status, .legend) .ico.info { background: #6b6b6b; color: #fff; }
   .ico { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
   .ico svg { width: 12px; height: 12px; }
   .ico.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
