@@ -78,16 +78,16 @@
     box-shadow: 0 0 0 1px rgba(0,0,0,.1); /* flat: Ray asked for no 3D shading; the hairline keeps pale caps visible */
     transition: transform .14s ease; }
   [data-theme="dark"] .cap { box-shadow: 0 0 0 1px rgba(255,255,255,.1); }
-  /* Ink low or dry: the color fades out across the cap instead of showing an icon */
-  .cap.low::before, .cap.dry::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
-  /* Fades toward white from the top down in both themes, like the ink level dropping */
-  .cap.low::before { background: linear-gradient(180deg, rgba(250,250,250,.6) 0%, rgba(250,250,250,0) 50%); }
-  .cap.dry::before { background: linear-gradient(180deg, rgba(250,250,250,.9) 0%, rgba(250,250,250,.58) 100%); }
-  .cap.dry { filter: saturate(.6); }
+  /* Ink level, like a tank: full is solid color; low and dry show the color only up to a hard ink line,
+     with a pale tint of the same color above it. No gradients (Ray's call). */
+  .cap.low, .cap.dry { overflow: hidden; } /* the cap's rounded shape clips the empty part */
+  .cap.low::before, .cap.dry::before { content: ""; position: absolute; background: rgba(250,250,250,.78); pointer-events: none; }
+  .cap.low::before { inset: 0 0 27% 0; } /* about a quarter left; the line stays below the text */
+  .cap.dry::before { inset: 0 0 10% 0; } /* a sliver left */
   .cap.low > span, .cap.dry > span { position: relative; }
-  .lg-fade { display: inline-block; width: 22px; height: 13px; border-radius: 7px; vertical-align: -2px; margin-right: 5px; background: #e0505f; position: relative; overflow: hidden; }
-  .lg-fade.low { background: linear-gradient(180deg, #f2b3ba 0%, #e0505f 50%); }
-  .lg-fade.dry { background: linear-gradient(180deg, #f7f1f2 0%, #ecd3d6 100%); }
+  .lg-fade { display: inline-block; width: 22px; height: 13px; border-radius: 7px; vertical-align: -2px; margin-right: 5px; background: #e0505f; }
+  .lg-fade.low { background: linear-gradient(180deg, #f6cdd1 66%, #e0505f 66%); }
+  .lg-fade.dry { background: linear-gradient(180deg, #f6cdd1 88%, #e0505f 88%); }
   .cap.missing { opacity: .38; box-shadow: none; outline: 2px dashed var(--muted); outline-offset: 3px; }
   .card:hover .cap, .card:focus-visible .cap { transform: translateY(-3px) scale(1.03); }
   .cap .code { font-weight: 700; font-size: 19px; letter-spacing: .01em; line-height: 1.05; }
@@ -608,7 +608,7 @@ const ICONS = {
   missing: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.6V15"/><path d="M12 19.5h.01"/></svg>`
 };
 // Text color for a faded cap: blend the color toward white about as much as the middle of the fade
-const fadedFg = (hex, ink) => { const k = ink === "dry" ? .74 : ink === "low" ? .15 : 0; if (!k) return readable(hex);
+const fadedFg = (hex, ink) => { const k = ink === "dry" || ink === "low" ? .78 : 0; // the text sits on the pale, empty part if (!k) return readable(hex);
   const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v + (250 - v) * k));
   return readable("#" + c.map(v => v.toString(16).padStart(2, "0")).join("")); };
 const ico = (cls, svg, label) => `<span class="ico ${cls}" title="${label}" aria-label="${label}">${svg}</span>`;
