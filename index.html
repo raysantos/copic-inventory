@@ -97,8 +97,12 @@
   .cap.metal::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: linear-gradient(125deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.4) 100%); }
   .cap .qty { position: absolute; bottom: 6%; font-size: 10px; font-weight: 600; opacity: .8; }
-  .status { display: flex; gap: 4px; height: 20px; align-items: center; }
+  /* Nib problems are badges pinned to the cap's top-right corner, out of the layout flow,
+     so every row and column keeps the same spacing whether or not a marker has a problem. */
+  .card { position: relative; }
+  .status { position: absolute; top: -5px; right: max(-5px, calc(50% - 72px)); display: flex; gap: 3px; z-index: 2; pointer-events: none; }
   .status:empty { display: none; }
+  .status .ico { background: var(--surface); box-shadow: 0 0 0 1.5px currentColor, 0 1px 3px rgba(0,0,0,.25); }
   .ico { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
   .ico svg { width: 12px; height: 12px; }
   .ico.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
