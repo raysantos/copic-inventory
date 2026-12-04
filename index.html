@@ -871,7 +871,7 @@ async function authCall(grant, body) {
   const r = await fetch(`${SB}/auth/v1/token?grant_type=${grant}`, { method: "POST",
     headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error_description || d.msg || d.message || "Sign-in failed");
+  if (!r.ok) { const e = new Error(d.error_description || d.msg || d.message || "Sign-in failed"); e.rejected = r.status >= 400 && r.status < 500; throw e; }
   return { access_token: d.access_token, refresh_token: d.refresh_token,
     expires_at: Date.now() + (d.expires_in || 3600) * 1000, email: d.user && d.user.email };
 }
@@ -879,7 +879,11 @@ async function token() {
   if (!auth) return null;
   if (Date.now() > auth.expires_at - 60000) {
     try { setAuth({ ...(await authCall("refresh_token", { refresh_token: auth.refresh_token })), email: auth.email }); }
-    catch (e) { setAuth(null); setSync("off"); toast("Signed out. Sign in again to sync"); return null; }
+    catch (e) {
+      // Stay signed in through network hiccups and offline use; only a rejected refresh token signs you out.
+      if (!e.rejected) { setSync("err"); return null; }
+      setAuth(null); setSync("off"); toast("Signed out. Sign in again to sync"); return null;
+    }
   }
   return auth.access_token;
 }
