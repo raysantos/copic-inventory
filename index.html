@@ -159,9 +159,15 @@
   /* The bottle sits in the middle of the stage; B3 moves its canvas from the grid to here */
   #vCanvas { width: auto; height: auto; }
   .bottle.lifted canvas, .bottle.lifted .qty { visibility: hidden; }
-  .bottle.missing { opacity: .38; outline: 2px dashed var(--muted); outline-offset: 3px; }
+  .bottle.missing { background: var(--bg); } .bottle.missing > * { opacity: .38; }
+  .bottle.missing::after { content: ""; position: absolute; inset: 37% -4px -4px; border: 2px dashed var(--muted); border-radius: 16px; } /* only round the part that shows when stacked */
   .card:hover .bottle, .card:focus-visible .bottle { transform: translateY(-3px) scale(1.03); }
-  #vallejoGrid .grid { row-gap: 20px; }
+  /* Stacked: each row tucks behind the one above, so only the first row shows its caps and every label stays in view.
+     The z-index that puts earlier bottles in front is set in vallejoCard's list. */
+  #vallejoGrid .grid { --tuck: 118px; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); gap: 0 8px; padding-bottom: var(--tuck); }
+  #vallejoGrid { isolation: isolate; } /* the stacking stays under the sticky bar */
+  #vallejoGrid .card { margin-bottom: calc(-1 * var(--tuck)); }
+  .bottle.part { background: linear-gradient(transparent 58%, var(--bg) 58%); } /* keeps the row behind from showing through clear plastic */
   #acreaGrid .grid { row-gap: 18px; margin-top: 18px; }
   .cap.metal::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: linear-gradient(125deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.4) 100%); }
@@ -1059,10 +1065,10 @@ const B3 = (() => {
     .then(() => { ready = true; items.forEach(b => { if (b.near) draw(b); }); if (big) place(); });
   return { sync, drag, wake, calm, stop: b => moving.delete(b), show, update, hide, leave, turn, items, get big() { return big; }, get webgl() { return !!gl; } };
 })();
-function vallejoCard(v) {
+function vallejoCard(v, i, list) {
   const miss = v.own === "missing", state = miss ? " (missing)" : v.ink === "low" ? " (low)" : v.ink === "dry" ? " (empty)" : "";
-  return `<button class="card" data-id="${esc(v.id)}" title="Vallejo ${esc(v.range)} ${esc(v.code)} ${esc(v.name)}${state}">
-    <div class="bottle${miss ? " missing" : ""}" data-b3="${esc(v.id)}">${v.qty > 1 ? `<span class="qty" style="color:${miss || v.ink === "ok" ? readable(v.hex) : "var(--text)"}">×${v.qty}</span>` : ""}</div>
+  return `<button class="card" style="z-index:${list.length - i}" data-id="${esc(v.id)}" title="Vallejo ${esc(v.range)} ${esc(v.code)} ${esc(v.name)}${state}">
+    <div class="bottle${miss ? " missing" : v.ink !== "ok" ? " part" : ""}" data-b3="${esc(v.id)}">${v.qty > 1 ? `<span class="qty" style="color:${miss || v.ink === "ok" ? readable(v.hex) : "var(--text)"}">×${v.qty}</span>` : ""}</div>
   </button>`;
 }
 function renderVallejo(q) {
