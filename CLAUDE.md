@@ -1,6 +1,8 @@
-# Copic Inventory: project context
+# Swatch Drawer: project context
 
-A small web app for Ray's Copic marker collection. It tracks which colors he owns, marks markers that are dry or have busted nibs, and builds a shopping list of refills and nibs.
+Ray's art inventory: a small web app for his markers and paints. It tracks which colors he owns, marks ones that are low, dry, missing or have busted nibs, and builds a shopping list.
+
+**Rebrand (Dec 2026):** this was "Copic Inventory" until Ray started collecting other paints and asked for more of an art inventory. The name is Swatch Drawer, with "Art inventory" as the tagline. Every brand is an equal collection, so don't use Copic as the name for the whole app. The repo, the web address, the `copic-inventory-v1*` storage keys and the Supabase table keep their old names on purpose: renaming them would break links or lose saved data.
 
 - **Live:** https://raysantos.github.io/copic-inventory/
 - **Repo:** raysantos/copic-inventory (public). GitHub Pages deploys from `main` / root.
@@ -42,9 +44,10 @@ Each marker is an object:
 - Each swatch is an **oval like a Copic cap**, with the code and name printed on it. There are no card containers.
 - **Ink level shows on the cap itself, like a tank**: full is solid color; low fills the bottom half and dry a bottom sliver (~10%), with a hard ink line and a pale tint of the color above it. No gradients and no drop icons (Ray, Dec 2026). Acrea "Drying"/"Dry" use the same levels.
 - Nib problems show as small **badges** (solid color with a white icon, tucked into and overlapping the top-right of each cap; the legend uses the same solid style) (absolutely positioned, so they never change row or column spacing), but only for problems: a brush, chisel or fine-nib icon. A marker in good standing shows nothing, and missing markers have no icon either. Don't use text chips like "Good". A legend sits above the grid.
-- The title is in **Eurostile Extended** caps, close to the 1987 Copic logo. It's served from Ray's Adobe Fonts web project `zoa7qil` (domains: raysantos.github.io, localhost, 127.0.0.1), with Michroma from Google Fonts as the fallback. Light mode uses a neutral grey background (`#f2f2f2`).
+- The title is in **Syne Bold** (Google Fonts), sentence case. It replaced the Copic-style Eurostile in the rebrand. Don't use Syne for numbers, because its digits don't line up. Light mode uses a neutral grey background (`#f2f2f2`).
+- The top row is **drawers**: one per collection (`collections` in `render()`), each with a strip of the real colors owned, its count and how many are missing, plus "To restock", which opens the shopping list. Tapping one opens its tab. A new paint line needs a row there and a tab. The "Need attention / ink / brush nib" filters are chips on the Sketch tab, shown only when something needs them. Export and Import sit in the footer because they cover everything.
 - Light/dark mode uses an **icon-only sun/moon toggle** with no label. This is Ray's standard across all his projects.
-- A **sticky top bar** (`#topbar`) holds the tabs, search, family and set filters; the title and stats scroll away. On phones (≤600px) it is two compact rows (full-width tabs, then search + "Family"/"Set" dropdowns), with 16px inputs so iOS doesn't zoom. Filters hide on the Shopping list tab.
+- A **sticky top bar** (`#topbar`) holds the tabs, search, family and set filters; the title and drawers scroll away. On phones (≤600px) it is two compact rows (full-width tabs, then search + "Family"/"Set" dropdowns), with 16px inputs so iOS doesn't zoom. Filters hide on the Shopping list tab.
 - The grid is **one continuous grid with no family headings**. Use the family and set dropdowns to narrow it.
 - The grid is in **color-wheel order** (`wheelCmp`): red → orange/earth → yellow → green → blue → violet → pink, in 15° hue slices running light to dark. Near-neutrals (blender, grays, black) come last. The shopping list and the tie-break use code order (`cmp`): families alphabetical, then by number, where leading zeros mean lighter (0000 → 000 → 00 → 0 → 01…).
 

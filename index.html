@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Copic Inventory</title>
+<title>Swatch Drawer: art inventory</title>
+<meta name="description" content="An inventory of art markers and paints, with a shopping list for what needs replacing.">
+<meta name="apple-mobile-web-app-title" content="Swatch Drawer">
 <meta name="theme-color" content="#f2f2f2">
-<link rel="stylesheet" href="https://use.typekit.net/zoa7qil.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&display=swap">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='22' y='4' width='20' height='56' rx='10' fill='%23e3242b'/><rect x='22' y='4' width='20' height='16' rx='8' fill='%23222'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@700&display=swap">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231c1c1c'/><path fill='%23e0402f' d='M10 12h11v24H10z'/><path fill='%23f5b81c' d='M21 12h11v24H21z'/><path fill='%2331a06a' d='M32 12h11v24H32z'/><path fill='%232f6fc4' d='M43 12h11v24H43z'/><path fill='%23f2f2f2' d='M10 40h44v12H10z'/><path fill='%231c1c1c' d='M26 44h12v4H26z'/></svg>">
 <style>
   :root {
     --bg: #f2f2f2; --surface: #ffffff; --surface-2: #e9e9e9; --text: #1c1c1c; --muted: #6b6b6b;
@@ -31,8 +32,8 @@
   .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
 
   header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-  header h1 { font-family: "eurostile-extended", "Eurostile Extended", Eurostile, Michroma, sans-serif; font-weight: 400; font-size: clamp(16px, 4.6vw, 22px); letter-spacing: .01em; text-transform: uppercase; line-height: 1.15; margin: 0; flex: 1; }
-  header h1 small { display: block; text-transform: none; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
+  header h1 { font-family: Syne, "Avenir Next", Futura, sans-serif; font-weight: 700; font-size: clamp(23px, 6.4vw, 32px); letter-spacing: -.02em; line-height: 1.1; margin: 0; flex: 1; }
+  header h1 small { display: block; margin-top: 3px; line-height: 1.35; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
   .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
     display: grid; place-items: center; cursor: pointer; }
   .icon-btn svg { width: 20px; height: 20px; }
@@ -42,11 +43,22 @@
   .sync-msg { font-size: 13px; color: var(--muted); margin: 0; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
-  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; text-align: left; }
-  .stat b { display: block; font-family: "eurostile-extended", "Eurostile Extended", Eurostile, Michroma, sans-serif; font-weight: 400; font-size: 30px; line-height: 1.1; }
-  .stat span { color: var(--muted); font-size: 13px; }
+  /* Each collection is a drawer: a strip of its real colors on top, its name and count on the front */
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0; cursor: pointer; text-align: left; overflow: hidden; display: flex; flex-direction: column; }
+  .stat .strip { display: flex; width: 100%; height: 34px; background: var(--surface-2); }
+  .stat .strip i { flex: 1 1 0; }
+  .stat .front { padding: 9px 14px 11px; }
+  .stat b { display: block; font-weight: 700; font-size: 28px; line-height: 1.1; letter-spacing: -.02em; }
+  .stat .front span { display: block; font-size: 14px; }
+  .stat .front small { display: block; color: var(--muted); font-size: 12.5px; }
   .stat.active { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .stat .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips:empty { display: none; }
+  .chips button { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+  .chips button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .chips .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
+  footer .note { flex: 1 1 220px; margin: 0; }
 
   /* Sticky bar: tabs + search/filters stay on screen while the grid scrolls */
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
@@ -226,7 +238,8 @@
   .toast.show { transform: translateX(-50%) translateY(0); }
 
   @media (max-width: 600px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat .strip { height: 24px; } .stat .front { padding: 7px 12px 9px; } .stat b { font-size: 24px; }
     .topbar { padding: 8px 12px; margin: 0 -12px 12px; gap: 6px; }
     .tabs { width: 100%; padding: 3px; }
     .tabs button { flex: 1 1 auto; padding: 6px 6px; font-size: 14px; }
@@ -247,7 +260,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Copic Inventory<small id="subtitle"></small></h1>
+    <h1>Swatch Drawer<small id="subtitle"></small></h1>
     <button class="icon-btn off" id="syncBtn" aria-label="Sync"></button>
     <button class="icon-btn" id="themeBtn" aria-label="Toggle light and dark mode"></button>
   </header>
@@ -256,13 +269,13 @@
 
   <div class="topbar" id="topbar">
     <div class="tabs" role="tablist">
-      <button class="on" data-tab="markers">Markers</button>
+      <button class="on" data-tab="markers">Sketch</button>
       <button data-tab="acrea">Acrea</button>
       <button data-tab="vallejo">Vallejo</button>
-      <button data-tab="shop">Shopping list</button>
+      <button data-tab="shop">Shopping</button>
     </div>
     <div class="filters">
-      <input type="search" id="search" placeholder="Search code or name (e.g. N4, blue)">
+      <input type="search" id="search" placeholder="Search Sketch code or name (e.g. N4, blue)">
       <select id="familyFilter" aria-label="Family"><option value="">All families</option></select>
       <select id="setFilter" aria-label="Set"><option value="">All sets</option></select>
       <select id="rangeFilter" aria-label="Vallejo range"><option value="">All ranges</option></select>
@@ -272,9 +285,7 @@
   <section id="markersView">
     <div class="toolbar">
       <button class="btn primary" id="addBtn">+ Add marker</button>
-      <button class="btn" id="exportBtn">Export</button>
-      <button class="btn" id="importBtn">Import</button>
-      <input type="file" id="importFile" accept="application/json" hidden>
+      <div class="chips" id="chips"></div>
     </div>
     <div class="legend">
       <span><i class="lg-fade low"></i>Ink low</span>
@@ -297,6 +308,13 @@
   <section id="shopView" hidden>
     <div id="shop"></div>
   </section>
+
+  <footer>
+    <p class="note">Export saves every collection to one file.</p>
+    <button class="btn" id="exportBtn">Export</button>
+    <button class="btn" id="importBtn">Import</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </footer>
 </div>
 
 <dialog id="dlg" class="focus">
@@ -683,31 +701,33 @@ const money = n => "$" + n.toFixed(2);
 const jerrys = q => "https://www.jerrysartarama.com/catalogsearch/result/?q=" + encodeURIComponent(q);
 
 /* ---------- Render ---------- */
+let currentTab = "markers";
 function render() {
-  const owned = markers.filter(m => !isMissing(m)), missing = markers.length - owned.length;
-  const total = owned.reduce((s, m) => s + (m.qty || 1), 0);
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const missingPaints = vallejo.filter(v => v.own === "missing").length;
-  const missingAll = missing + acrea.filter(a => a.own === "missing").length;
-  document.getElementById("subtitle").textContent = `You have ${markers.length} Sketch and ${plural(acrea.length, "acrea marker", "acrea markers")}, plus ${plural(vallejo.reduce((n, v) => n + v.qty, 0), "Vallejo bottle", "Vallejo bottles")}.` +
-    (missingAll ? ` ${plural(missingAll, "marker is", "markers are")} missing.` : "") +
-    (missingPaints ? ` ${plural(missingPaints, "bottle is", "bottles are")} missing.` : "");
+  // One drawer per collection, plus what needs buying. A new collection only needs a row here (and its own tab).
+  const swatches = list => [...list].sort((a, b) => { const x = wheelKey(a), y = wheelKey(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }).map(o => o.hex);
+  const collections = [
+    { tab: "markers", name: "Copic Sketch", items: markers, needs: m => needsAttention(m) || m.chisel === "fine" },
+    { tab: "acrea", name: "Copic acrea", items: acrea, needs: acreaNeedsReplacing },
+    { tab: "vallejo", name: "Vallejo", items: vallejo, needs: v => v.own === "missing" || v.ink !== "ok" }
+  ].map(c => ({ ...c, have: c.items.filter(o => o.own !== "missing") }));
+  const restock = collections.flatMap(c => c.items.filter(c.needs)), have = collections.reduce((n, c) => n + c.have.length, 0);
+  document.getElementById("subtitle").textContent = `Art inventory: ${have} colors`;
+  const drawer = (tab, n, name, note, colors) => `<button class="stat${tab === currentTab ? " active" : ""}" data-tab="${tab}">
+    <span class="strip">${colors.map(h => `<i style="background:${esc(h)}"></i>`).join("")}</span>
+    <span class="front"><b>${n}</b><span>${name}</span><small>${note}</small></span></button>`;
+  document.getElementById("stats").innerHTML = collections.map(c => {
+    const gone = c.items.length - c.have.length;
+    return drawer(c.tab, c.have.length, c.name, gone ? `${gone} missing` : "All here", swatches(c.have));
+  }).join("") + drawer("shop", restock.length, "To restock", restock.length ? "See shopping list" : "Nothing needed", swatches(restock));
 
-  const counts = {
-    all: markers.length,
-    attention: markers.filter(m => !isMissing(m) && needsAttention(m)).length,
-    ink: markers.filter(needsInk).length,
-    brush: markers.filter(needsBrush).length
-  };
-  const stats = [
-    ["", counts.all, "All colors", ""],
-    ["attention", counts.attention, "Need attention", "var(--warn)"],
-    ["ink", counts.ink, "Need ink", "var(--bad)"],
-    ["brush", counts.brush, "Need brush nib", "var(--bad)"]
+  // Sketch filters only appear once a marker is actually marked that way.
+  const chips = [
+    ["attention", markers.filter(m => !isMissing(m) && needsAttention(m)).length, "Need attention", "var(--warn)"],
+    ["ink", markers.filter(needsInk).length, "Need ink", "var(--bad)"],
+    ["brush", markers.filter(needsBrush).length, "Need brush nib", "var(--bad)"]
   ];
-  // Problem cards only appear once a marker is actually marked that way.
-  document.getElementById("stats").innerHTML = stats.filter(([k, n]) => !k || n > 0 || filter.status === k).map(([k, n, label, color]) =>
-    `<button class="stat ${filter.status === k ? "active" : ""}" data-status="${k}"><b>${n}</b><span>${color ? `<i class="dot" style="background:${color}"></i>` : ""}${label}</span></button>`).join("");
+  document.getElementById("chips").innerHTML = chips.filter(([k, n]) => n > 0 || filter.status === k).map(([k, n, label, color]) =>
+    `<button class="${filter.status === k ? "on" : ""}" aria-pressed="${filter.status === k}" data-status="${k}"><i class="dot" style="background:${color}"></i>${label} ${n}</button>`).join("");
 
   const fams = [...new Set(markers.map(m => familyOf(m.code)))].sort();
   const sel = document.getElementById("familyFilter");
@@ -1565,8 +1585,9 @@ document.getElementById("vForm").onsubmit = e => e.preventDefault();
 
 /* ---------- Events ---------- */
 document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
-document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (!s) return;
-  filter.status = filter.status === s.dataset.status ? "" : s.dataset.status; showTab("markers"); render(); };
+document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (s) showTab(s.dataset.tab); };
+document.getElementById("chips").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  filter.status = filter.status === b.dataset.status ? "" : b.dataset.status; render(); };
 document.getElementById("search").oninput = e => { filter.q = e.target.value; render(); };
 document.getElementById("familyFilter").onchange = e => { filter.family = e.target.value; render(); };
 document.getElementById("setFilter").onchange = e => { filter.set = e.target.value; render(); };
@@ -1580,9 +1601,11 @@ const narrow = matchMedia("(max-width: 600px)");
 const setHint = () => document.getElementById("search").placeholder = document.getElementById("topbar").classList.contains("acrea")
   ? (narrow.matches ? "Search acrea" : "Search acrea colors (e.g. pink, metallic)")
   : document.getElementById("topbar").classList.contains("vallejo") ? (narrow.matches ? "Search Vallejo" : "Search Vallejo code or name (e.g. 72.021, brown)")
-  : narrow.matches ? "Search code or name" : "Search code or name (e.g. N4, blue)";
+  : narrow.matches ? "Search Sketch" : "Search Sketch code or name (e.g. N4, blue)";
 narrow.addEventListener("change", () => { setHint(); render(); }); setHint();
 function showTab(t) {
+  currentTab = t;
+  document.querySelectorAll(".stat").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   document.getElementById("markersView").hidden = t !== "markers";
   document.getElementById("acreaView").hidden = t !== "acrea";
@@ -1594,9 +1617,9 @@ function showTab(t) {
   setHint();
 }
 document.getElementById("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: "copic-inventory", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ app: "swatch-drawer", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = `copic-inventory-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+  a.download = `swatch-drawer-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
 };
 document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
 document.getElementById("importFile").onchange = async e => {
@@ -1605,8 +1628,8 @@ document.getElementById("importFile").onchange = async e => {
     if (!Array.isArray(list)) throw 0; markers = list; save();
     if (Array.isArray(d.acrea)) { acrea = d.acrea; saveAcrea(); }
     if (Array.isArray(d.vallejo)) { vallejo = mergeVallejo(d.vallejo); saveVallejo(); }
-    render(); toast(`Imported ${list.length} colors` + (Array.isArray(d.acrea) ? ` and ${d.acrea.length} acrea` : "") + (Array.isArray(d.vallejo) ? ` and ${d.vallejo.length} Vallejo` : ""));
-  } catch (err) { toast("That file isn't a Copic Inventory export"); }
+    render(); toast(`Imported ${list.length} Sketch` + (Array.isArray(d.acrea) ? ` and ${d.acrea.length} acrea` : "") + (Array.isArray(d.vallejo) ? ` and ${d.vallejo.length} Vallejo` : ""));
+  } catch (err) { toast("That file isn't a Swatch Drawer export"); }
   e.target.value = "";
 };
 
