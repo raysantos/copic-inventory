@@ -67,9 +67,16 @@
     border-bottom: 1px solid transparent; }
   .topbar.stuck { border-bottom-color: var(--line); }
   .topbar.shop .filters { display: none; }
-  .topbar.acrea .filters select, .topbar.vallejo .filters select { display: none; }
+  .topbar.drawer .filters select, .topbar.acrea .filters select, .topbar.vallejo .filters select { display: none; }
   .topbar .filters #rangeFilter { display: none; }
   .topbar.vallejo .filters #rangeFilter { display: block; }
+  /* The 3D drawer */
+  #dCanvas { display: block; width: 100%; aspect-ratio: 1.28; max-height: max(500px, calc(100vh - 385px)); touch-action: pan-y; cursor: grab; outline: 0; border-radius: 14px;
+    -webkit-tap-highlight-color: transparent; -webkit-mask-image: linear-gradient(transparent, #000 7%); mask-image: linear-gradient(transparent, #000 7%); }
+  .turning #dCanvas, #dCanvas:active { cursor: grabbing; }
+  html.keys #dCanvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .d-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; margin-top: 10px; }
+  .d-bar .note { margin: 0; } .d-bar .note:empty { display: none; }
   .tabs { display: flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 999px; width: fit-content; }
   .tabs button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); white-space: nowrap; }
   .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
@@ -252,7 +259,8 @@
     .stat .strip { height: 24px; } .stat .front { padding: 7px 12px 9px; } .stat b { font-size: 24px; }
     .topbar { padding: 8px 12px; margin: 0 -12px 12px; gap: 6px; }
     .tabs { width: 100%; padding: 3px; }
-    .tabs button { flex: 1 1 auto; padding: 6px 6px; font-size: 14px; }
+    .tabs button { flex: 1 1 auto; padding: 6px 4px; font-size: 14px; }
+    #dCanvas { aspect-ratio: 1.12; }
     .filters { flex-basis: 100%; gap: 6px; }
     .filters input[type=search], .filters select { height: 36px; font-size: 16px; padding: 0 8px; }  /* 16px stops iOS zoom on focus */
     .filters input[type=search] { min-width: 0; }
@@ -279,7 +287,8 @@
 
   <div class="topbar" id="topbar">
     <div class="tabs" role="tablist">
-      <button class="on" data-tab="markers">Sketch</button>
+      <button class="on" data-tab="drawer">Drawer</button>
+      <button data-tab="markers">Sketch</button>
       <button data-tab="acrea">Acrea</button>
       <button data-tab="vallejo">Vallejo</button>
       <button data-tab="shop">Shopping</button>
@@ -292,7 +301,15 @@
     </div>
   </div>
 
-  <section id="markersView">
+  <section id="drawerView">
+    <canvas id="dCanvas" tabindex="0" role="img" aria-label="3D drawer holding every marker and paint. Use the arrow keys to look around. The other tabs list everything."></canvas>
+    <div class="d-bar">
+      <div class="tabs" id="dViews" role="group" aria-label="Look at"><button class="on" data-view="all">Whole drawer</button><button data-view="sketch">Sketch</button><button data-view="acrea">Acrea</button><button data-view="vallejo">Vallejo</button></div>
+      <span class="note" id="dNote" role="status"></span>
+    </div>
+  </section>
+
+  <section id="markersView" hidden>
     <div class="toolbar">
       <button class="btn primary" id="addBtn">+ Add marker</button>
       <div class="chips" id="chips"></div>
@@ -685,6 +702,9 @@ function wheelCmp(a, b) {
   const ka = wheelKey(a), kb = wheelKey(b);
   return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || cmp(a, b);
 }
+const acreaCmp = (a, b) => { const ka = wheelKey(a), kb = wheelKey(b); return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || a.name.localeCompare(b.name); };
+// Color-wheel order, with putty, varnish and mediums at the end
+const vallejoCmp = (a, b) => { const ka = wheelKey(a), kb = wheelKey(b); return (a.range === "Mediums") - (b.range === "Mediums") || ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || a.code.localeCompare(b.code); };
 function readable(hex) {
   const c = hex.replace("#",""); const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
   return (r*299 + g*587 + b*114) / 1000 > 150 ? "#1d1c1a" : "#ffffff";
@@ -694,7 +714,7 @@ const money = n => "$" + n.toFixed(2);
 const jerrys = q => "https://www.jerrysartarama.com/catalogsearch/result/?q=" + encodeURIComponent(q);
 
 /* ---------- Render ---------- */
-let currentTab = "markers";
+let currentTab = "drawer";
 function render() {
   // One drawer per collection, plus what needs buying. A new collection only needs a row here (and its own tab).
   const swatches = list => [...list].sort((a, b) => { const x = wheelKey(a), y = wheelKey(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }).map(o => o.hex);
@@ -741,6 +761,7 @@ function render() {
 
   renderAcrea(q);
   renderVallejo(q);
+  D3.sync();
   const grid = document.getElementById("grid");
   if (!shown.length) { grid.innerHTML = `<div class="empty">No markers match.</div>`; renderShop(); return; }
   // One continuous grid in color-wheel order, with no family headings (Ray's preference)
@@ -794,7 +815,7 @@ function acreaCard(a) {
 const acreaMarker = a => ({ ...a, code: a.name, acrea: true }); // what M3 needs to draw one
 function renderAcrea(q) {
   const shown = acrea.filter(a => !q || a.name.toLowerCase().includes(q) || (a.metallic && "metallic".includes(q)))
-    .sort((a, b) => { const ka = wheelKey(a), kb = wheelKey(b); return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || a.name.localeCompare(b.name); });
+    .sort(acreaCmp);
   const root = document.getElementById("acreaGrid");
   root.innerHTML = shown.length ? `<div class="grid">${shown.map(acreaCard).join("")}</div>` : `<div class="empty">No acrea colors match.</div>`;
   M3.caps(root, shown.map(acreaMarker));
@@ -1029,10 +1050,11 @@ const B3 = (() => {
      It can be spun all the way round and stays where it's left. */
   let big = null;
   const canvas = document.getElementById("vCanvas"), stage = document.getElementById("vStage"), host = document.getElementById("vdlg");
+  const spotOf = () => { const el = slotOf(); return D3.rect(big.id) || el && el.getBoundingClientRect(); }; // its place in the 3D drawer, or in the grid
   const slotOf = () => document.querySelector(`[data-b3="${CSS.escape(big.id)}"]`), ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, clamp = (v, a, z) => Math.max(a, Math.min(z, v));
-  const lift = on => { document.querySelectorAll(".bottle.lifted").forEach(x => x.classList.remove("lifted")); const el = on && big && slotOf(); if (el) el.classList.add("lifted"); };
+  const lift = on => { document.querySelectorAll(".bottle.lifted").forEach(x => x.classList.remove("lifted")); const el = on && big && slotOf(); if (el) el.classList.add("lifted"); D3.lift(on && big && big.id); };
   function place() {
-    const to = stage.getBoundingClientRect(), el = slotOf(), c = el && el.getBoundingClientRect(), h = Math.min(to.height, to.width * H / W), w = h * W / H, k = ease(big.k);
+    const to = stage.getBoundingClientRect(), c = spotOf(), h = Math.min(to.height, to.width * H / W), w = h * W / H, k = ease(big.k);
     const from = c && c.width ? c : { left: to.left + to.width / 2 - w * .1, top: to.top + h * .4, width: w * .2, height: h * .2 }, mix = (a, z) => a + (z - a) * k;
     const px = Math.round(h * Math.min(3, Math.max(2, devicePixelRatio || 1))); if (Math.abs(canvas.height - px) > 1) { canvas.height = px; canvas.width = Math.round(px * W / H); }
     Object.assign(canvas.style, { left: mix(from.left, to.left + (to.width - w) / 2) + "px", top: mix(from.top, to.top + (to.height - h) / 2) + "px", width: mix(from.width, w) + "px", height: mix(from.height, h) + "px", opacity: big.v.own === "missing" ? .38 : 1 });
@@ -1061,9 +1083,9 @@ const B3 = (() => {
   new ResizeObserver(() => { if (big) place(); }).observe(stage);
 
   setup();
-  Promise.all(Object.entries(LABEL_SRC).map(([k, src]) => { const im = art[k] = new Image(); im.src = src; return im.decode(); }))
+  const loaded = Promise.all(Object.entries(LABEL_SRC).map(([k, src]) => { const im = art[k] = new Image(); im.src = src; return im.decode(); }))
     .then(() => { ready = true; items.forEach(b => { if (b.near) draw(b); }); if (big) place(); });
-  return { sync, drag, wake, calm, stop: b => moving.delete(b), show, update, hide, leave, turn, items, get big() { return big; }, get webgl() { return !!gl; } };
+  return { ready: loaded, label: flatLabel, sync, drag, wake, calm, stop: b => moving.delete(b), show, update, hide, leave, turn, items, get big() { return big; }, get webgl() { return !!gl; } };
 })();
 function vallejoCard(v, i, list) {
   const miss = v.own === "missing", state = miss ? " (missing)" : v.ink === "low" ? " (low)" : v.ink === "dry" ? " (empty)" : "";
@@ -1076,8 +1098,7 @@ function renderVallejo(q) {
     [...new Set(vallejo.map(v => v.range))].map(n => `<option value="${esc(n)}" ${n === filter.range ? "selected" : ""}>${esc(n)}</option>`).join("");
   const shown = vallejo.filter(v => (!filter.range || v.range === filter.range) &&
       (!q || v.code.includes(q) || v.code.replace(".", "").includes(q) || v.name.toLowerCase().includes(q) || v.range.toLowerCase().includes(q) || (v.metallic && "metallic".includes(q))))
-    .sort((a, b) => { const ka = wheelKey(a), kb = wheelKey(b); // color-wheel order, with putty, varnish and mediums at the end
-      return (a.range === "Mediums") - (b.range === "Mediums") || ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || a.code.localeCompare(b.code); });
+    .sort(vallejoCmp);
   document.getElementById("vallejoGrid").innerHTML = shown.length ? `<div class="grid">${shown.map(vallejoCard).join("")}</div>` : `<div class="empty">No Vallejo paints match.</div>`;
   B3.sync(document.getElementById("vallejoGrid"), shown);
 }
@@ -1450,7 +1471,7 @@ const M3 = (() => {
   const capEl = () => b.id && document.querySelector(`[data-m3="${CSS.escape(b.id)}"]`);
   function frame() {
     if (!b || !live()) return;
-    const to = stage.getBoundingClientRect(), el = capEl(), c = el && el.getBoundingClientRect(), s = canvas.height / innerHeight;
+    const to = stage.getBoundingClientRect(), el = capEl(), c = D3.rect(b.id) || el && el.getBoundingClientRect(), s = canvas.height / innerHeight;
     const from = c && c.width ? c : { left: to.left + to.width * .4, top: to.top + to.height * .4, width: to.width * .2, height: to.height * .2 }; // a new marker has no cap yet
     const k = ease(b.k), turnK = ease(clamp((b.k - .1) / .9, 0, 1)), w = Math.min(to.width, to.height * 2.6);
     const box = [lerp(from.left, to.left + (to.width - w) / 2, k), lerp(from.top, to.top, k), lerp(from.width, w, k), lerp(from.height, to.height, k)];
@@ -1490,7 +1511,7 @@ const M3 = (() => {
     uncap(!m.acrea && (m.brush !== "ok" || m.chisel !== "chisel")); // a nib problem is worth showing straight away
   }
   // The cap in the grid is empty while its marker is out
-  const lift = on => { document.querySelectorAll(".cap.lifted").forEach(x => x.classList.remove("lifted")); const el = on && b && capEl(); if (el) el.classList.add("lifted"); };
+  const lift = on => { document.querySelectorAll(".cap.lifted").forEach(x => x.classList.remove("lifted")); const el = on && b && capEl(); if (el) el.classList.add("lifted"); D3.lift(on && b && b.id); };
   function update(o) { if (!b) return; const nib = "brush" in o && (o.brush !== b.m.brush || o.chisel !== b.m.chisel); Object.assign(b.m, o); build(b.m); if (o.type) paintBody(b.m); paintHead(b.m, 6); if (nib) uncap(true); frame(); }
   function hide() { if (b) B3.stop(b); b = null; lift(false); if (live()) clear(); }
   // Fly back into the cap, then call done
@@ -1593,13 +1614,15 @@ document.getElementById("dlgForm").onsubmit = e => { // only used when adding
 
 /* ---------- acrea: the same focus view, with fewer controls ---------- */
 document.getElementById("acreaGrid").onclick = e => {
-  const c = e.target.closest(".card"), a = c && acrea.find(x => x.id === c.dataset.id); if (!a) return;
+  const c = e.target.closest(".card"), a = c && acrea.find(x => x.id === c.dataset.id); if (a) openAcrea(a);
+};
+function openAcrea(a) {
   editing = null; aEditing = a.id; dlg.classList.remove("adding"); dlg.classList.add("acrea");
   document.getElementById("dlgTitle").innerHTML = `${esc(a.name)}<span>Copic acrea${a.metallic ? " · metallic" : ""}</span>`;
   document.getElementById("fNotes").value = a.notes || ""; document.getElementById("focusMore").open = !!a.notes;
   Object.assign(segState, { aown: a.own || "have", aink: a.ink || "ok" });
   buildSegs(); dlg.showModal(); document.getElementById("focusUi").scrollTop = 0; M3.show(acreaMarker(a), a.id); mStage.focus({ preventScroll: true });
-};
+}
 
 /* ---------- Vallejo focus view ---------- */
 // Focus rings on the caps and the 3D views only show while the keyboard is in use
@@ -1608,8 +1631,10 @@ addEventListener("pointerdown", () => document.documentElement.classList.remove(
 const vdlg = document.getElementById("vdlg"), vStage = document.getElementById("vStage");
 let vEditing = null;
 document.getElementById("vallejoGrid").onclick = e => {
-  const c = e.target.closest(".card"); if (!c) return;
-  const v = vallejo.find(x => x.id === c.dataset.id); vEditing = v.id;
+  const c = e.target.closest(".card"), v = c && vallejo.find(x => x.id === c.dataset.id); if (v) openPaint(v);
+};
+function openPaint(v) {
+  vEditing = v.id;
   document.getElementById("vTitle").innerHTML = `${esc(v.code)}<span>${esc(v.name)}</span>`;
   document.getElementById("vNotes").value = v.notes || "";
   document.getElementById("vMore").open = !!v.notes;
@@ -1618,7 +1643,7 @@ document.getElementById("vallejoGrid").onclick = e => {
   vStage.setAttribute("aria-label", `3D bottle of ${v.name}. Drag it or use the arrow keys to turn it.`);
   buildSegs(); vdlg.showModal(); document.getElementById("vUi").scrollTop = 0; vStage.focus({ preventScroll: true });
   B3.show(v);
-};
+}
 // Like the markers, every change is kept as it's made
 function vKeep() {
   const v = vallejo.find(x => x.id === vEditing); if (!v) return;
@@ -1640,6 +1665,311 @@ document.getElementById("vPlus").onclick = () => { const s = document.getElement
 document.getElementById("vCloseX").onclick = vDismiss;
 document.getElementById("vForm").onsubmit = e => e.preventDefault();
 
+/* ---------- The drawer ----------
+   Every collection in one 3D drawer, laid out like the real one Ray can build (the "Swatch Drawer" 3D Builds design). Plain WebGL,
+   units are mm: x from the drawer's inside left, y from its inside front, z up from its floor. If the design changes, change BOX
+   and SLOTS here to match. Slots fill in the same order as the grids, and a missing marker or bottle leaves its place empty. */
+const D3 = (() => {
+  const canvas = document.getElementById("dCanvas"), view = document.getElementById("drawerView");
+  const BOX = { w: 496.7, d: 382.4, ply: 12, top: 161.8, low: -16, bay: 171, plate: 106, travel: 400 };
+  const LEAN = 12 * Math.PI / 180, cosL = Math.cos(LEAN), sinL = Math.sin(LEAN), RACK = BOX.bay + 12.75 + 12, SHELF = BOX.w - RACK - 12.75;
+  const edge = (BOX.d - 15 * 21.5 - 8) / 2, column = i => BOX.bay / 2 + (i % 7 - 3) * 23, row = i => 7 - Math.floor(i / 7);
+  const SLOTS = {
+    sketch: { room: 56, at: i => [column(i), edge + 180 + row(i) * 21.5, 0] },
+    acrea: { room: 56, at: i => [column(i), edge + row(i) * 21.5, 0] },
+    vallejo: { room: 60, at: i => { const r = 5 - Math.floor(i / 10); return [RACK + SHELF / 2 + (i % 10 - 4.5) * 28, 29 + 51 * r + 12.5 * sinL, 26 + 18.5 * r + 12.7 * cosL]; } }
+  };
+  // Corners of what each view should fit on the screen
+  const across = (x0, x1, list) => list.flatMap(([y, z]) => [[x0, y, z], [x1, y, z]]);
+  const VIEWS = {
+    all: across(-43, 540, [[-31, 186], [-64, 74], [-31, -20], [415, 188]]),
+    sketch: across(-4, BOX.bay + 4, [[edge + 160, 150], [BOX.d + 4, 162]]),
+    acrea: across(-4, BOX.bay + 4, [[edge - 14, 140], [edge + 172, 150]]),
+    vallejo: across(BOX.bay + 4, BOX.w + 4, [[6, 40], [BOX.d + 4, 150]])
+  };
+
+  const VERT = `#version 300 es
+    layout(location=0) in vec3 pos; layout(location=1) in vec3 nrm; layout(location=2) in vec3 look; // material, u, v
+    layout(location=3) in vec4 at; layout(location=4) in vec4 tint; layout(location=5) in vec4 info; // instance: place + lean, color + metallic, cell + level + dim + red ring
+    uniform mat4 cam, sun; uniform float shift, rise, fixed_; uniform bool flat_;
+    out vec3 vN, vW, vL, vUV; out vec4 vTint, vInfo, vSun; flat out int vMat;
+    void main() {
+      float c = cos(at.w), s = sin(at.w); mat3 R = mat3(1, 0, 0, 0, c, -s, 0, s, c); // columns
+      vec3 p = R * pos + at.xyz; if (fixed_ < .5) p.z += rise * max(0., -info.z);
+      vMat = int(look.x + .5); vL = p; vN = R * nrm; vUV = vec3(look.yz, vMat == 8 ? pos.y : pos.z); vTint = tint; vInfo = info;
+      vSun = sun * vec4(p, 1.); if (fixed_ < .5) p.y += shift; vW = p;
+      gl_Position = flat_ ? vSun : cam * vec4(p, 1.);
+    }`;
+  const FRAG = `#version 300 es
+    precision highp float; precision highp sampler2DShadow;
+    in vec3 vN, vW, vL, vUV; in vec4 vTint, vInfo, vSun; flat in int vMat; out vec4 o;
+    uniform vec3 eye, light; uniform float fixed_, night; uniform sampler2D heads, labels; uniform sampler2DShadow shade_;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
+    float grain(vec2 p) { return noise(p * vec2(.018, .5)) * .6 + noise(p * vec2(.05, 1.7)) * .4; } // runs along p.x
+    vec4 cell(sampler2D t, float i, vec2 n, vec2 uv) { i = floor(i + .5); return texture(t, (vec2(mod(i, n.x), floor(i / n.x)) + clamp(uv, .02, .98)) / n); }
+    void main() {
+      vec3 N = normalize(vN), V = normalize(eye - vW), base = vTint.rgb; float gloss = .25, power = 40., level = vInfo.y;
+      vec2 g = abs(N.x) > .7 ? vL.yz : abs(N.y) > .7 ? vL.xz : vL.xy;
+      if (vMat == 0) { base = mix(vec3(.80, .67, .48), vec3(.90, .79, .61), grain(g)); gloss = .06; }
+      else if (vMat == 1) { float t = abs(N.z) > .7 && vUV.x > .5 ? vL.y : vL.x; base = mix(vec3(.86, .74, .56), vec3(.70, .55, .37), step(.5, fract(t / 3.))); gloss = .04; } // plies on a cut edge
+      else if (vMat == 2) { base = mix(vec3(.30, .18, .11), vec3(.50, .32, .20), grain(g + vec2(0, 6. * noise(g * .012)))); gloss = .22; power = 24.; }
+      else if (vMat == 3) { base = vec3(.80, .63, .30); gloss = .9; power = 30.; }
+      else if (vMat == 4) { float r = length(vUV.xy); base = mix(vec3(.10, .07, .05), vec3(.36, .27, .18), smoothstep(.55, 1., r) * (.5 + .5 * vUV.y / max(r, .01))); gloss = 0.; }
+      else if (vMat == 5) { base = vec3(.80, .80, .81); }
+      else if (vMat == 6 || vMat == 7) { float e = max(fwidth(vUV.y), .001);
+        base = mix(base, mix(base, vec3(.98), .78), smoothstep(level - e, level + e, vUV.y));
+        if (vMat == 7) { vec4 t = cell(heads, vInfo.x, vec2(16, 8), vec2(.5 + vUV.x / 15., .5 - vUV.y / 15.)); base = base * (1. - t.a) + t.rgb; } }
+      else if (vMat == 13) { float r = length(vUV.xy), e = fwidth(r); vec3 ink = mix(base, mix(base, vec3(.98), .78), step(level, vUV.y));
+        ink += vTint.a * .2 * exp(-pow((vUV.x + vUV.y) / 2.4, 2.));
+        vec4 t = cell(heads, vInfo.x, vec2(16, 8), vec2(.5 + vUV.x / 11.4, .5 - vUV.y / 11.4)); ink = ink * (1. - t.a) + t.rgb;
+        base = mix(ink, vec3(.96), smoothstep(5.5 - e, 5.5 + e, r)); }
+      else if (vMat == 8) { // paint, or see-through plastic above the paint line, under a label that ends at the sides
+        float a = vUV.x, h = vUV.z, e = fwidth(h); base = mix(base, vec3(.88, .89, .9), step(level, h)); base += vTint.a * .22 * exp(-pow((a + .5) / .25, 2.)); gloss = .5;
+        float on = smoothstep(3.05 - e, 3.05 + e, h) * (1. - smoothstep(39.4 - e, 39.4 + e, h)) * step(abs(a), 1.6) * (1. - step(level, 99.) * step(.8, a));
+        base = mix(base, cell(labels, vInfo.x, vec2(8), vec2(.5 + a / 3.216, (39.4 - h) / 36.35)).rgb, on); gloss = mix(gloss, .18, on); }
+      else if (vMat == 9) base = mix(vec3(.96), vec3(.82, .14, .17), vInfo.w);
+      else if (vMat == 10) { base = vec3(.13); gloss = .35; }
+      else if (vMat == 11) { base = vec3(.95, .95, .96); }
+      else if (vMat == 12) { base = vec3(.62, .64, .66); gloss = .6; }
+      // One soft lamp from the front left, with real shadows, plus the room's light, which fades toward the drawer's floor
+      float sun = 0.; vec3 q = vSun.xyz * .5 + .5; q.z -= .003;
+      for (int i = 0; i < 9; i++) sun += texture(shade_, q + vec3(float(i % 3) - 1., float(i / 3) - 1., 0) * vec3(.0009, .0009, 0)) / 9.;
+      if (fixed_ > .5) sun = 1.;
+      float facing = max(dot(N, light), 0.), sky = .5 + .5 * N.z, deep = 1.;
+      if (fixed_ < .5 && vL.x > -.1 && vL.x < ${BOX.w.toFixed(1)} && vL.y > -.1 && vL.y < ${BOX.d.toFixed(1)}) deep = mix(.42, 1., smoothstep(-20., 150., vL.z));
+      if (fixed_ < .5) deep *= 1. - .75 * smoothstep(386., 460., vW.y); // under the case's top
+      if (fixed_ > .5 && vW.y > 390. && vW.z < 169. && vW.x > -24. && vW.x < 521.) deep = .3;
+      float lit = (.30 + .24 * sky) * deep + .52 * facing * mix(.18, 1., sun) * mix(.7, 1., deep);
+      vec3 H = normalize(light + V); float spec = pow(max(dot(N, H), 0.), power) * gloss * mix(.2, 1., sun) * deep;
+      vec3 c = base * min(lit, 1.06) + spec * (vMat == 3 ? vec3(1., .85, .55) : vec3(1.));
+      if (vInfo.z > .5 && fixed_ < .5) c = mix(c, vec3(.45, .38, .30) * lit, .72); // not what he's searching for
+      o = vec4(c * night, 1.);
+    }`;
+  const SHADOW = `#version 300 es
+    precision mediump float; void main() {}`;
+
+  /* Meshes: 9 numbers a corner (place, normal, material, u, v) */
+  const quad = (out, p, n, mat, uv = [[0, 0], [0, 0], [0, 0], [0, 0]]) => [0, 1, 2, 0, 2, 3].forEach(i => out.push(...p[i], ...(n.length === 4 ? n[i] : n), mat, ...uv[i]));
+  // A box, or with lean a board that dips toward the back from its front top edge. rim: 1 or 2 shows plies on its narrow top, across x or y
+  function box(out, [x0, y0, z0], [x1, y1, z1], mat, { rim = 0, front = mat, lean = 0 } = {}) {
+    const c = Math.cos(lean), s = Math.sin(lean), P = (x, y, z) => lean ? [x, y0 + (y - y0) * c + (z - z1) * s, z1 - (y - y0) * s + (z - z1) * c] : [x, y, z];
+    const n = (x, y, z) => [x, y * c + z * s, z * c - y * s], ply = [[rim - 1, 0], [rim - 1, 0], [rim - 1, 0], [rim - 1, 0]];
+    quad(out, [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], n(0, 0, 1), rim ? 1 : mat, ply);
+    quad(out, [P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0), P(x0, y0, z0)], n(0, 0, -1), mat);
+    quad(out, [P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], n(0, -1, 0), front);
+    quad(out, [P(x1, y1, z0), P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1)], n(0, 1, 0), mat);
+    quad(out, [P(x0, y1, z0), P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1)], n(-1, 0, 0), mat);
+    quad(out, [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)], n(1, 0, 0), mat);
+  }
+  // Spin a list of [radius, height, material] about an axis. squash turns the circle into a marker's rounded oval.
+  function spin(out, rings, seg, place, { squash = 0, flip = false } = {}) { // flip: place() swaps two axes, so the triangles face the other way
+    const at = (r, h, s) => { const t = s / seg * 2 * Math.PI - Math.PI, x = Math.sin(t), y = Math.cos(t), k = v => squash ? Math.sign(v) * Math.abs(v) ** .78 : v;
+      return [r * k(x), r * k(y) * (squash || 1), h, t]; };
+    for (let i = 1; i < rings.length; i++) { const [r0, h0] = rings[i - 1], [r1, h1, mat] = rings[i], l = Math.hypot(r1 - r0, h1 - h0) || 1, out_ = (h1 - h0) / l, up = (r0 - r1) / l;
+      for (let s = 0; s < seg; s++) { const q = [at(r0, h0, s), at(r0, h0, s + 1), at(r1, h1, s + 1), at(r1, h1, s)]; if (!flip) q.reverse();
+        const n = q.map(p => { const x = Math.sin(p[3]), y = Math.cos(p[3]) / (squash || 1), m = Math.hypot(x, y); return place(x / m * out_, y / m * out_, up); });
+        quad(out, q.map(p => place(p[0], p[1], p[2])), n, mat, q.map(p => mat === 8 ? [p[3], p[2]] : [p[0], p[1]])); } }
+  }
+  const upright = (x, y, z) => [x, y, z];
+  function drawerMesh() {
+    const o = [], { w, d, ply, top, low, bay, plate } = BOX;
+    box(o, [0, 0, -6], [w, d, 0], 0);
+    box(o, [-ply, -ply, low], [0, d + ply, top], 0, { rim: 1 }); box(o, [w, -ply, low], [w + ply, d + ply, top], 0, { rim: 1 });
+    box(o, [0, -ply, low], [w, 0, top], 0, { rim: 2 }); box(o, [0, d, low], [w, d + ply, top], 0, { rim: 2 });
+    box(o, [bay, 0, 0], [bay + ply, d, 140], 0, { rim: 1 });
+    box(o, [-41.2, -31, -37.5], [537.9, -ply, 186.3], 2);
+    box(o, [-18.2, -11, 45], [-12.1, d + ply, 75], 12); box(o, [w + 12.1, -11, 45], [w + 18.2, d + ply, 75], 12);
+    // Marker rack: two plates on strips, with 56 holes for Sketch and 56 for acrea
+    for (const z of [24, 100]) box(o, [.75, 1, z], [bay - .75, d - 1, z + 6], 0);
+    for (const y of [1, d - 13]) box(o, [.75, y, 0], [bay - .75, y + 12, 100], 0);
+    for (const [k, r] of [["sketch", 8.73], ["acrea", 7.94]]) for (let i = 0; i < SLOTS[k].room; i++) { const [x, y] = SLOTS[k].at(i);
+      for (let s = 0; s < 28; s++) for (const t of [null, s, s + 1]) { const c = t === null ? [0, 0] : [Math.cos(t / 14 * Math.PI), Math.sin(t / 14 * Math.PI)]; o.push(x + c[0] * r, y + c[1] * r, plate + .15, 0, 0, 1, 4, ...c); } }
+    // Bottle rack: six leaning shelves between two stepped sides
+    for (let i = 0; i < 6; i++) box(o, [RACK, 29 + 51 * i, 20 + 18.5 * i], [RACK + SHELF, 118 + 51 * i, 26 + 18.5 * i], 0, { lean: LEAN });
+    for (const x of [RACK - 12, RACK + SHELF]) { const P = [[1, 0], [d - 1, 0], [d - 1, 132.5], [284, 132.5], [1, 29.8]], y = P.map(p => p[0]), z = P.map(p => p[1]);
+      for (const [X, n] of [[x, -1], [x + 12, 1]]) for (const t of [[0, 1, 2], [0, 2, 3], [0, 3, 4]]) (n > 0 ? t : [...t].reverse()).forEach(i => o.push(X, y[i], z[i], n, 0, 0, 0, 0, 0));
+      for (const [i, j] of [[4, 3], [3, 2], [0, 4]]) { const l = Math.hypot(y[j] - y[i], z[j] - z[i]), n = [0, -(z[j] - z[i]) / l, (y[j] - y[i]) / l]; quad(o, [[x, y[i], z[i]], [x + 12, y[i], z[i]], [x + 12, y[j], z[j]], [x, y[j], z[j]]], n, 1); } }
+    // Brass pull
+    const mid = w / 2; spin(o, [[0, 0, 3], [5.5, 0, 3], [5.5, 190, 3], [0, 190, 3]], 24, (a, b, h) => [h, a, b]);
+    for (let i = o.length - 24 * 6 * 3 * 9; i < o.length; i += 9) { o[i] += mid - 95; o[i + 1] -= 59; o[i + 2] += 74.4; }
+    for (const x of [-80, 80]) box(o, [mid + x - 4, -56, 70.4], [mid + x + 4, -31, 78.4], 3);
+    return o;
+  }
+  function caseMesh() {
+    const o = [], y0 = BOX.travel - 12, y1 = y0 + 410, x0 = -42.7, x1 = 539.4, B = { front: 1 };
+    box(o, [x0, y0, 169.8], [x1, y1, 187.8], 0); box(o, [x0, y0, -39], [x1, y1, -21], 0);
+    box(o, [x0, y0, -21], [x0 + 18, y1, 169.8], 0, B); box(o, [x1 - 18, y0, -21], [x1, y1, 169.8], 0, B); box(o, [x0, y1 - 6, -21], [x1, y1, 169.8], 0);
+    return o;
+  }
+  const sketchMesh = () => { const o = []; spin(o, [[7.2, 0], [7.5, 1, 5], [7.5, 141.6, 5], [7.3, 142, 5], [7.5, 142.4, 6], [7.5, 149, 6], [6.9, 150, 6], [0, 150, 7]], 36, upright, { squash: .75 }); return o; };
+  const acreaMesh = () => { const o = []; spin(o, [[6, 0], [6.3, 1, 11], [6.3, 139.2, 11], [5.9, 140, 11], [0, 140, 13]], 32, upright); return o; };
+  const bottleMesh = () => { const o = []; // lies along y with its label up
+    spin(o, [[0, 0], [11.4, 0, 8], [12.4, 1.6, 8], [12.5, 3, 8], [12.5, 40, 8], [12.1, 42.2, 8], [10.7, 44.4, 8], [8.4, 45.9, 8], [6.25, 46.4, 8], [6.25, 48.3, 9], [8.5, 48.3, 9], [8.5, 50.4, 9], [9.4, 50.6, 10], [9.4, 63.6, 10], [8.7, 64.5, 10], [5.9, 65.2, 10], [4.4, 71, 10], [3.3, 76, 10], [0, 76, 10]], 32, (x, n, h) => [x, h, n], { flip: true }); return o; };
+
+  let gl, prog, dark, U = {}, parts = {}, sunTex, sunBuf, tex = {}, items = [], sig = "", painted = false;
+  const M = { yaw: 0, pitch: 0, open: 0, rise: 0 }, cam = { from: null, to: "all", k: 1 }, light = (l => l.map(v => v / Math.hypot(...l)))([-.42, -.3, .86]);
+  const calm = B3.calm, clamp = (v, a, z) => Math.max(a, Math.min(z, v)), ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  function program(vs, fs) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.error("Drawer shader failed", gl.getProgramInfoLog(p)); return null; }
+    return p;
+  }
+  function setup() {
+    gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true }); if (!gl) return;
+    prog = program(VERT, FRAG); dark = program(VERT, SHADOW); if (!prog || !dark) { gl = null; return; }
+    for (const p of [prog, dark]) U[p === prog ? "main" : "dark"] = Object.fromEntries(["cam", "sun", "shift", "rise", "fixed_", "flat_", "eye", "light", "night", "heads", "labels", "shade_"].map(k => [k, gl.getUniformLocation(p, k)]));
+    for (const [name, make] of [["case", caseMesh], ["drawer", drawerMesh], ["sketch", sketchMesh], ["acrea", acreaMesh], ["vallejo", bottleMesh]]) {
+      const data = new Float32Array(make()), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12); }
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(12), gl.DYNAMIC_DRAW);
+      for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(3 + i); gl.vertexAttribPointer(3 + i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(3 + i, 1); }
+      parts[name] = { vao, buf, count: data.length / 9, n: 1 };
+    }
+    sunTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sunTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 2048, 2048);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    sunBuf = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, sunBuf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sunTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); tex = {}; painted = false;
+  }
+  canvas.addEventListener("webglcontextlost", e => e.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => { setup(); sig = ""; if (active()) sync(); });
+  const active = () => gl && !gl.isContextLost() && !view.hidden;
+
+  /* What goes where */
+  const word = t => t.toLowerCase().trim();
+  function hits(q, k, o) { return !q || [o.code, o.code && o.code.replace(".", ""), o.name, k === "sketch" ? FAMILY_NAMES[familyOf(o.code)] : k, o.range, o.metallic ? "metallic" : ""].some(t => t && word(t).includes(q)); }
+  let left = {}, out = null, picked = null;
+  function sync() {
+    if (!active()) return;
+    const q = word(filter.q), twice = list => list.flatMap(o => Array(o.own === "missing" ? 1 : Math.max(1, o.qty || 1)).fill(o));
+    const lists = { sketch: twice([...markers].sort(wheelCmp)), acrea: [...acrea].sort(acreaCmp), vallejo: twice([...vallejo].sort(vallejoCmp)) };
+    items = []; left = {};
+    for (const [k, list] of Object.entries(lists)) { left[k] = Math.max(0, list.length - SLOTS[k].room);
+      list.slice(0, SLOTS[k].room).forEach((o, i) => items.push({ k, o, i, p: SLOTS[k].at(i), hit: hits(q, k, o) })); }
+    const now = JSON.stringify(items.map(t => [t.k, t.o.id, t.o.name, t.o.hex, t.o.ink]));
+    if (now !== sig) { sig = now; paint(); }
+    const over = Object.values(left).reduce((a, b) => a + b, 0), found = items.filter(t => t.hit).length;
+    document.getElementById("dNote").textContent = q ? `${found} match${found === 1 ? "" : "es"}` : over ? `${over} more won't fit in this drawer` : "";
+    M.search = !!q; fill(); if (q && !calm.matches) { M.rise = 0; run(); } else { M.rise = 1; draw(); }
+  }
+  function fill() {
+    const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), LOW = { sketch: [0, -3.2], acrea: [0, -2.9], vallejo: [19, 5.5] };
+    for (const k of ["sketch", "acrea", "vallejo"]) {
+      const list = items.filter(t => t.k === k && t.o.own !== "missing" && t !== out), a = new Float32Array(list.length * 12);
+      list.forEach((t, i) => a.set([...t.p, k === "vallejo" ? LEAN : 0, ...rgb(t.o.hex), t.o.metallic ? 1 : 0, t.i + (k === "acrea" ? 64 : 0), t.o.ink === "ok" ? 100 : LOW[k][t.o.ink === "low" ? 0 : 1], M.search ? (t.hit ? (k === "vallejo" ? -9 : -24) : 1) : 0, t.o.range === "Game Color" ? 1 : 0], i * 12));
+      gl.bindBuffer(gl.ARRAY_BUFFER, parts[k].buf); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); parts[k].n = list.length;
+    }
+    shadows = true;
+  }
+  /* The print: one sheet of cap tops and one of bottle labels */
+  function upload(name, c) {
+    if (!tex[name]) tex[name] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex[name]); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+    const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  }
+  const sheet = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };
+  let labels = null, labelJob = 0;
+  function paint() {
+    const [c, x] = sheet(2048, 1024), S = 128; x.textAlign = "center";
+    const line = (t, cx, y, size, weight, width) => { const font = s => { x.font = `${weight} ${s}px Helvetica, Arial, sans-serif`; }; font(size); const w = x.measureText(t).width; if (w > width) font(size * width / w); x.fillText(t, cx, y); };
+    items.forEach(t => { if (t.k === "vallejo") return; const i = t.i + (t.k === "acrea" ? 64 : 0), cx = i % 16 * S + 64, cy = Math.floor(i / 16) * S + 64; x.fillStyle = t.o.ink === "ok" ? readable(t.o.hex) : fadedFg(t.o.hex, t.o.ink);
+      if (t.k === "sketch") { line(t.o.code, cx, cy + 5, 34, 700, 92); line(t.o.name, cx, cy + 26, 15, 400, 86); }
+      else { const words = t.o.name.split(" "); words.forEach((w, n) => line(w, cx, cy + 8 + (n - (words.length - 1) / 2) * 25, 23, 700, 92)); } });
+    upload("heads", c);
+    // Labels are drawn a few at a time, so opening the tab stays quick
+    if (!labels) { labels = sheet(2048, 2048); labels[1].fillStyle = "#1b1b1d"; labels[1].fillRect(0, 0, 2048, 2048); upload("labels", labels[0]); }
+    const job = ++labelJob, todo = items.filter(t => t.k === "vallejo");
+    B3.ready.then(function next() { if (job !== labelJob) return;
+      todo.splice(0, 6).forEach(t => labels[1].drawImage(B3.label(t.o), 367, 0, 766, 685, t.i % 8 * 256, Math.floor(t.i / 8) * 256, 256, 256));
+      if (todo.length) requestAnimationFrame(next); else if (gl && !gl.isContextLost()) { upload("labels", labels[0]); draw(); } });
+  }
+
+  /* Camera: looks into the open drawer from the front, as close as fits the corners of what it's showing */
+  function fit(points, yaw, pitch, aspect) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), r = [cy, sy, 0], d = [sy * cp, -cy * cp, sp], u = [-sp * sy, sp * cy, cp], tan = .24, tx = tan * aspect;
+    const seen = points.map(p => [dot(p, r), dot(p, u), dot(p, d)]); let X = 0, Y = 0, far = 0;
+    for (let i = 0; i < 12; i++) { far = Math.max(...seen.map(([x, y, z]) => Math.max(Math.abs(x - X) / tx, Math.abs(y - Y) / tan) * 1.03 + z));
+      const a = seen.map(([x, , z]) => (x - X) / (far - z)), b = seen.map(([, y, z]) => (y - Y) / (far - z)); X += (Math.max(...a) + Math.min(...a)) / 2 * far * .8; Y += (Math.max(...b) + Math.min(...b)) / 2 * far * .8; }
+    return { r, u, d, X, Y, far, tan, tx };
+  }
+  const PITCH = 73 * Math.PI / 180;
+  let C = null, shadows = true;
+  function place() {
+    const aspect = canvas.width / canvas.height, k = ease(cam.k), one = v => fit(VIEWS[v], M.yaw, PITCH + M.pitch, aspect), b = one(cam.to); C = b;
+    if (k < 1 && cam.from) { const a = one(cam.from), far = Math.exp(Math.log(a.far) * (1 - k) + Math.log(b.far) * k), t = Math.abs(a.far - b.far) > 1 ? (a.far - far) / (a.far - b.far) : k; C = { ...b, far, X: a.X + (b.X - a.X) * t, Y: a.Y + (b.Y - a.Y) * t }; }
+  }
+  // World point to CSS pixels in the canvas, plus pixels per mm there
+  function project(p) { const D = C.far - dot(p, C.d), w = canvas.clientWidth, h = canvas.clientHeight; return [w * (.5 + (dot(p, C.r) - C.X) / D / C.tx / 2), h * (.5 - (dot(p, C.u) - C.Y) / D / C.tan / 2), h / D / C.tan / 2]; }
+  function draw() {
+    if (!active() || !tex.heads) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    const k = clamp(devicePixelRatio || 1, 1.5, 2.5), W = Math.round(w * k), H = Math.round(h * k); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    place(); const near = Math.max(20, C.far - 900), end = C.far + 900, a = (end + near) / (end - near), b = -2 * end * near / (end - near), { r, u, d } = C;
+    const view_ = new Float32Array([0, 1, 2].flatMap(i => [r[i] / C.tx, u[i] / C.tan, -a * d[i], -d[i]]).concat([-C.X / C.tx, -C.Y / C.tan, a * C.far + b, C.far]));
+    // The lamp's view of the drawer
+    const lr = (v => v.map(x => x / Math.hypot(...v)))([light[2], 0, -light[0]]), lu = [light[1] * lr[2] - light[2] * lr[1], light[2] * lr[0] - light[0] * lr[2], light[0] * lr[1] - light[1] * lr[0]], c0 = [BOX.w / 2, BOX.d / 2, 60], s = 1 / 350;
+    const sun = new Float32Array([0, 1, 2].flatMap(i => [lr[i] * s, lu[i] * s, -light[i] / 500, 0]).concat([-dot(c0, lr) * s, -dot(c0, lu) * s, dot(c0, light) / 500, 1]));
+    const pass = (u_, flat, names) => { gl.uniformMatrix4fv(u_.cam, false, view_); gl.uniformMatrix4fv(u_.sun, false, sun); gl.uniform1f(u_.shift, flat ? 0 : (1 - M.open) * BOX.travel); gl.uniform1f(u_.rise, M.rise); gl.uniform1i(u_.flat_, flat ? 1 : 0);
+      for (const n of names) { const p = parts[n]; if (!p.n) continue; gl.uniform1f(u_.fixed_, n === "case" ? 1 : 0); gl.bindVertexArray(p.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, p.count, p.n); } };
+    if (shadows) { shadows = false; gl.bindFramebuffer(gl.FRAMEBUFFER, sunBuf); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(dark); pass(U.dark, true, ["drawer", "sketch", "acrea", "vallejo"]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(prog); const m = U.main;
+    ["heads", "labels"].forEach((n, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[n]); gl.uniform1i(m[n], i); }); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sunTex); gl.uniform1i(m.shade_, 2); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform3fv(m.light, light); gl.uniform3fv(m.eye, [0, 1, 2].map(i => r[i] * C.X + u[i] * C.Y + d[i] * C.far)); gl.uniform1f(m.night, document.documentElement.dataset.theme === "dark" ? .9 : 1);
+    pass(m, false, ["case", "drawer", "sketch", "acrea", "vallejo"]);
+  }
+
+  let frame = 0, last = 0;
+  function tick(now) {
+    const dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
+    if (M.t < 1) { M.t = Math.min(1, M.t + dt / 1.3); M.open = 1 - (1 - M.t) ** 3; }
+    if (cam.k < 1) cam.k = Math.min(1, cam.k + dt / .8);
+    if (M.rise < 1) { M.rise = Math.min(1, M.rise + dt / .3); shadows = true; }
+    draw(); frame = active() && (M.t < 1 || cam.k < 1 || M.rise < 1) ? requestAnimationFrame(tick) : 0;
+  }
+  const run = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+  function open() { if (!active()) return; M.t = M.open = calm.matches ? 1 : 0; sync(); run(); }
+  function look(v) {
+    document.querySelectorAll("#dViews button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+    if (v === cam.to) return; cam.from = cam.to; cam.to = v; cam.k = calm.matches ? 1 : 0; if (active()) run();
+  }
+
+  /* Drag to look around, tap to take something out */
+  const middle = t => t.k === "vallejo" ? [t.p[0], t.p[1] + 24 * cosL + 12.5 * sinL, t.p[2] - 24 * sinL + 12.5 * cosL] : [t.p[0], t.p[1], t.k === "sketch" ? 150 : 140];
+  function pick(x, y) {
+    let best = null, near = 1.25;
+    for (const t of items) { const [u, v, s] = project(middle(t)), [w, h] = t.k === "vallejo" ? [14, 23] : [11.5, 10.7], q = Math.max(Math.abs(u - x) / w, Math.abs(v - y) / h) / s; if (q < near) { near = q; best = t; } }
+    return best;
+  }
+  let grab = null, dragged = false;
+  canvas.addEventListener("pointerdown", e => { dragged = false; if (!e.button) grab = { x: e.clientX, y: e.clientY, yaw: M.yaw, pitch: M.pitch }; });
+  canvas.addEventListener("pointermove", e => {
+    if (!grab) { if (e.pointerType === "mouse" && C) { const t = pick(e.offsetX, e.offsetY); canvas.style.cursor = t ? "pointer" : "grab"; canvas.title = t ? `${t.o.code ? t.o.code + " " : ""}${t.o.name}${t.o.own === "missing" ? " (missing)" : ""}` : ""; } return; }
+    const dx = e.clientX - grab.x, dy = e.clientY - grab.y; if (!dragged) { if (Math.hypot(dx, dy) < 6) return; dragged = true; try { canvas.setPointerCapture(e.pointerId); } catch {} }
+    M.yaw = clamp(grab.yaw - dx * .004, -.6, .6); M.pitch = clamp(grab.pitch + dy * .004, -.6, .29); if (!frame) draw();
+  });
+  const drop = () => { grab = null; }; canvas.addEventListener("pointerup", drop); canvas.addEventListener("pointercancel", drop);
+  canvas.addEventListener("click", e => {
+    if (dragged || M.open < 1 || !C) return; const t = pick(e.offsetX, e.offsetY); if (!t) return; picked = t;
+    if (t.k === "sketch") openDialog(t.o); else if (t.k === "acrea") openAcrea(t.o); else openPaint(t.o);
+  });
+  canvas.addEventListener("keydown", e => { const d = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key]; if (!d) return; e.preventDefault(); M.yaw = clamp(M.yaw + d[0], -.6, .6); M.pitch = clamp(M.pitch + d[1], -.6, .29); draw(); });
+  document.getElementById("dViews").onclick = e => { const b = e.target.closest("button"); if (b) look(b.dataset.view); };
+  // While one is in full view its place in the drawer is empty
+  const spot = id => active() && C && (picked && picked.o.id === id && items.find(t => t.k === picked.k && t.i === picked.i && t.o.id === id) || items.find(t => t.o.id === id));
+  function lift(id) { const t = id && spot(id) || null; if (t === out) return; out = t; if (active()) { fill(); draw(); } }
+  // Where M3 and B3 lift it from, on the screen
+  function rect(id) {
+    const t = spot(id); if (!t) return null; const c = canvas.getBoundingClientRect(), [x, y, s] = project(middle(t));
+    const [w, h] = t.k === "vallejo" ? [26.2 * s, 80 * s] : t.k === "acrea" ? [12.6 * s, 14 * s] : [15 * s, 11.4 * s]; return { left: c.left + x - w / 2, top: c.top + y - (t.k === "vallejo" ? h * .7 : h / 2), width: w, height: h };
+  }
+  new ResizeObserver(() => { if (!frame) draw(); }).observe(canvas);
+  setup();
+  return { sync, open, draw, lift, rect, look, project, get items() { return items; }, middle, get webgl() { return !!gl; } };
+})();
+
 /* ---------- Events ---------- */
 document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
 document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (s) showTab(s.dataset.tab); };
@@ -1650,12 +1980,13 @@ document.getElementById("familyFilter").onchange = e => { filter.family = e.targ
 document.getElementById("setFilter").onchange = e => { filter.set = e.target.value; render(); };
 document.getElementById("rangeFilter").onchange = e => { filter.range = e.target.value; render(); };
 document.getElementById("addBtn").onclick = () => openDialog(null);
-document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.querySelectorAll("#topbar .tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 // Sticky bar: show a bottom border once it's pinned; shorter search hint on phones.
 const topbar = document.getElementById("topbar");
 addEventListener("scroll", () => topbar.classList.toggle("stuck", topbar.getBoundingClientRect().top <= 0 && scrollY > 0), { passive: true });
 const narrow = matchMedia("(max-width: 600px)");
-const setHint = () => document.getElementById("search").placeholder = document.getElementById("topbar").classList.contains("acrea")
+const setHint = () => document.getElementById("search").placeholder = document.getElementById("topbar").classList.contains("drawer")
+  ? (narrow.matches ? "Search the drawer" : "Search the drawer (e.g. blue, N4, 72.021)") : document.getElementById("topbar").classList.contains("acrea")
   ? (narrow.matches ? "Search acrea" : "Search acrea colors (e.g. pink, metallic)")
   : document.getElementById("topbar").classList.contains("vallejo") ? (narrow.matches ? "Search Vallejo" : "Search Vallejo code or name (e.g. 72.021, brown)")
   : narrow.matches ? "Search Sketch" : "Search Sketch code or name (e.g. N4, blue)";
@@ -1663,7 +1994,8 @@ narrow.addEventListener("change", () => { setHint(); render(); }); setHint();
 function showTab(t) {
   currentTab = t;
   document.querySelectorAll(".stat").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
-  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll("#topbar .tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  document.getElementById("drawerView").hidden = t !== "drawer";
   document.getElementById("markersView").hidden = t !== "markers";
   document.getElementById("acreaView").hidden = t !== "acrea";
   document.getElementById("vallejoView").hidden = t !== "vallejo";
@@ -1671,7 +2003,8 @@ function showTab(t) {
   document.getElementById("topbar").classList.toggle("shop", t === "shop");
   document.getElementById("topbar").classList.toggle("acrea", t === "acrea");
   document.getElementById("topbar").classList.toggle("vallejo", t === "vallejo");
-  setHint();
+  document.getElementById("topbar").classList.toggle("drawer", t === "drawer");
+  setHint(); if (t === "drawer") D3.open();
 }
 document.getElementById("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify({ app: "swatch-drawer", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
@@ -1792,6 +2125,7 @@ function setTheme(t) {
   document.getElementById("themeBtn").innerHTML = t === "dark" ? SUN : MOON;
   document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#141413" : "#f2f2f2";
   try { localStorage.setItem(KEY + "-theme", t); } catch (e) {}
+  D3.draw();
 }
 let savedTheme = null; try { savedTheme = localStorage.getItem(KEY + "-theme"); } catch (e) {}
 setTheme(savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
@@ -1802,6 +2136,7 @@ function toast(msg) { const t = document.getElementById("toast"); t.textContent 
 [["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
   .forEach(([id, k]) => document.getElementById(id).innerHTML = ICONS[k]);
 render();
+if (D3.webgl) showTab("drawer"); else { document.querySelector('.tabs [data-tab="drawer"]').remove(); showTab("markers"); }
 pull();
 </script>
 </body>
