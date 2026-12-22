@@ -97,7 +97,7 @@
   .cap.acrea { aspect-ratio: 1; border-radius: 50%; max-width: 112px; padding: 0 10%; } /* acrea caps are round */
   .cap.acrea .code { font-size: 14px; font-weight: 600; line-height: 1.15; padding: 0 4px; }
   /* Vallejo paints are real 3D dropper bottles, drawn by B3 (see the script). Each canvas holds one bottle. */
-  .bottle { position: relative; width: 100px; aspect-ratio: 264 / 806; border-radius: 16px; transition: transform .14s ease; }
+  .bottle { position: relative; width: 100px; aspect-ratio: 264 / 806; border-radius: 16px; transition: transform .14s ease; touch-action: pan-y; cursor: grab; }
   .bottle canvas { display: block; width: 100%; height: 100%; }
   .bottle .qty { position: absolute; left: 0; right: 0; top: 43%; text-align: center; font-weight: 700; font-size: 11px; line-height: 1; pointer-events: none; }
   .turning, .turning * { cursor: grabbing !important; }
@@ -289,7 +289,7 @@
   </section>
 
   <section id="vallejoView" hidden>
-    <p class="note" style="margin-top:0">Vallejo paints and mediums. A red ring is Game Color and a white ring is Model Color or a medium. Metallics have a sheen. Tap one to bring it up and mark it low, empty or missing.</p>
+    <p class="note" style="margin-top:0">Vallejo paints and mediums. A red ring is Game Color and a white ring is Model Color or a medium. Metallics have a sheen. Drag a bottle to spin it, or tap it to bring it up and mark it low, empty or missing.</p>
     <div id="vallejoGrid"></div>
   </section>
 
@@ -838,6 +838,7 @@ const B3 = (() => {
         float in_ = smoothstep(3.05 - e, 3.05 + e, vP.y) * (1. - smoothstep(39.4 - e, 39.4 + e, vP.y));
         float w = fwidth(vA), open = gap * smoothstep(.8 - w, .8 + w, vA) * (1. - smoothstep(1.75 - w, 1.75 + w, vA));
         in_ *= 1. - open;
+        in_ *= 1. - smoothstep(1.6 - w, 1.6 + w, abs(vA)); // the label ends at the sides, so the back is bare bottle
         vec3 l = texture(label, vec2(vA / 6.2831853 + .5, (39.4 - vP.y) / 36.35)).rgb;
         if (inside) { l = vec3(.8); in_ *= .12 * step(level, vP.y) + step(vP.y, level); } // only a hint of the label's back, so the empty part reads as see-through
         clear_ *= 1. - in_; base = mix(mix(base, vec3(.95), clear_), l, in_); m *= (1. - in_) * (1. - clear_); gloss = mix(1., .6, in_); soft = mix(.5, 1.4, in_);
@@ -975,7 +976,7 @@ const B3 = (() => {
   }
   const wake = b => { moving.add(b); if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
 
-  // Sideways turns it, up and down tilts it. A limit keeps the front in view.
+  // Sideways turns it, up and down tilts it.
   function drag(el, find) {
     let b = null, x0, y0, xp, yp, tp, turned = false, width = 100;
     el.addEventListener("pointerdown", e => { turned = false; if (e.button || !(b = find(e))) return; x0 = xp = e.clientX; y0 = yp = e.clientY; tp = e.timeStamp; width = b.wide ? b.canvas.clientWidth / b.wide : b.canvas.clientWidth || 100; });
@@ -984,7 +985,6 @@ const B3 = (() => {
       if (!b.held) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; b.held = turned = true; b.vel = 0; try { el.setPointerCapture(e.pointerId); } catch {} document.documentElement.classList.add("turning"); }
       const dx = (e.clientX - xp) / width * 2.4, dt = Math.max(.004, (e.timeStamp - tp) / 1000);
       b.yaw += dx; b.vel = b.vel * .6 + Math.max(-14, Math.min(14, dx / dt)) * .4;
-      if (b.limit) b.yaw = Math.max(-b.limit, Math.min(b.limit, b.yaw));
       b.pitch = Math.max(-.55, Math.min(.65, b.pitch + (e.clientY - yp) / width * 1.2));
       xp = e.clientX; yp = e.clientY; tp = e.timeStamp; wake(b);
     });
@@ -1009,7 +1009,7 @@ const B3 = (() => {
   }
 
   /* Focus: like M3, the tapped bottle lifts out of the grid over the darkened screen, and flies back when it's closed.
-     It always shows the front of its label: a drag only swings it a little, and it settles facing front again. */
+     It can be spun all the way round and stays where it's left. */
   let big = null;
   const canvas = document.getElementById("vCanvas"), stage = document.getElementById("vStage"), host = document.getElementById("vdlg");
   const slotOf = () => document.querySelector(`[data-b3="${CSS.escape(big.id)}"]`), ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, clamp = (v, a, z) => Math.max(a, Math.min(z, v));
@@ -1030,7 +1030,7 @@ const B3 = (() => {
   }
   function show(v) {
     const on = calm.matches;
-    big = { id: v.id, canvas, v: { ...v }, yaw: 0, pitch: 0, vel: 0, home: true, limit: .75, k: on ? 1 : 0, state: on ? "on" : "in", posed: !on, was: { yaw: 0, pitch: 0 }, step, draw: () => big && place() };
+    big = { id: v.id, canvas, v: { ...v }, yaw: 0, pitch: 0, vel: 0, home: true, k: on ? 1 : 0, state: on ? "on" : "in", posed: !on, was: { yaw: 0, pitch: 0 }, step, draw: () => big && place() };
     lift(true); place(); if (!on) wake(big);
   }
   const update = o => { if (big) { Object.assign(big.v, o); place(); } };
@@ -1038,9 +1038,9 @@ const B3 = (() => {
   function leave(done) {
     if (!big || calm.matches) { hide(); done(); return; }
     if (big.state === "out") return;
-    Object.assign(big, { was: { yaw: big.yaw, pitch: big.pitch }, vel: 0, held: false, state: "out", posed: true, done }); wake(big);
+    Object.assign(big, { was: { yaw: big.yaw - Math.round(big.yaw / SPAN) * SPAN, pitch: big.pitch }, vel: 0, held: false, state: "out", posed: true, done }); wake(big);
   }
-  const turn = (dx, dy) => { if (!big || big.state !== "on") return; big.yaw = clamp(big.yaw + dx, -big.limit, big.limit); big.pitch = clamp(big.pitch + dy, -.55, .65); place(); };
+  const turn = (dx, dy) => { if (!big || big.state !== "on") return; big.home = false; big.yaw += dx; big.pitch = clamp(big.pitch + dy, -.55, .65); place(); };
   new ResizeObserver(() => { if (big) place(); }).observe(stage);
 
   setup();
@@ -1155,7 +1155,7 @@ function renderShop() {
    lifts out of its place, turns and grows until all of it is in view; closing sends it back to its cap.
    Tapping the marker takes its caps off, and the nibs show the condition picked underneath. */
 const M3 = (() => {
-  const A = 7.5, B = 5.6, START = [-Math.PI / 2, 0], REST = [-.5, .82];
+  const A = 7.5, B = 5.6, START = [-Math.PI / 2, 0], REST = [-.5, 1.46];
   // The print on the body as vector shapes, in a 616 x 76 box: the logo, the three wordmarks and .Too come straight from Copic's own catalog PDF, which Ray supplied; the nib outlines follow his reference picture
   const PRINT = {
     logo: "M126.94 38.58L129.64 38.58L141.71 17.67L139.02 17.67L126.94 38.58ZM145.33 17.67L142.64 17.67L130.57 38.58L133.26 38.58L145.33 17.67ZM144.77 9.95C143 9.95 141.56 11.39 141.56 13.16C141.56 14.94 143 16.38 144.77 16.38C146.55 16.38 147.99 14.94 147.99 13.16C147.99 11.39 146.55 9.95 144.77 9.95ZM94.06 20.34C87.12 20.34 86.27 20.61 85.44 21.43C84.61 22.27 84.35 23.3 84.35 28.12C84.35 32.95 84.61 33.98 85.44 34.81C86.27 35.64 87.12 35.91 94.06 35.91C101.01 35.91 101.86 35.64 102.68 34.81C103.52 33.98 103.78 32.95 103.78 28.12C103.78 23.3 103.52 22.27 102.68 21.43C101.86 20.61 101.01 20.34 94.06 20.34ZM94.06 39C87.04 39 85.06 38.8 83.26 37C81.44 35.18 81.26 33.01 81.26 28.12C81.26 23.24 81.44 21.07 83.26 19.25C85.06 17.44 87.04 17.25 94.06 17.25C101.09 17.25 103.07 17.44 104.87 19.25C106.69 21.07 106.87 23.24 106.87 28.12C106.87 33.01 106.69 35.18 104.87 37C103.07 38.8 101.09 39 94.06 39ZM165.9 31.66C165.76 33.58 165.46 34.24 164.89 34.81C164.06 35.65 163.47 35.91 156.6 35.91C149.66 35.91 148.81 35.64 147.98 34.81C147.15 33.98 146.89 32.95 146.89 28.12C146.89 23.3 147.15 22.27 147.98 21.43C148.81 20.61 149.66 20.34 156.6 20.34C163.47 20.34 164.06 20.6 164.89 21.43C165.46 22 165.76 22.67 165.9 24.59L169 24.59C168.84 22.04 168.38 20.55 167.08 19.25C165.25 17.42 163.58 17.25 156.6 17.25C149.58 17.25 147.6 17.44 145.79 19.25C143.97 21.07 143.79 23.24 143.79 28.12C143.79 33.01 143.97 35.18 145.79 37C147.6 38.8 149.58 39 156.6 39C163.58 39 165.25 38.83 167.08 37C168.38 35.69 168.84 34.21 169 31.66L165.9 31.66ZM77.1 31.66C76.97 33.58 76.67 34.24 76.1 34.81C75.26 35.65 74.67 35.91 67.81 35.91C60.86 35.91 60.01 35.64 59.19 34.81C58.35 33.98 58.09 32.95 58.09 28.12C58.09 23.3 58.35 22.27 59.19 21.43C60.01 20.61 60.86 20.34 67.81 20.34C74.67 20.34 75.26 20.6 76.1 21.43C76.67 22 76.97 22.67 77.1 24.59L80.21 24.59C80.05 22.04 79.59 20.55 78.28 19.25C76.46 17.42 74.78 17.25 67.81 17.25C60.78 17.25 58.8 17.44 57 19.25C55.18 21.07 55 23.24 55 28.12C55 33.01 55.18 35.18 57 37C58.8 38.8 60.78 39 67.81 39C74.78 39 76.46 38.83 78.28 37C79.59 35.69 80.05 34.21 80.21 31.66L77.1 31.66ZM111.03 28.19L126.55 28.19C127.76 28.19 128.57 27.72 129.08 26.73C129.5 25.91 129.61 24.93 129.61 24.47C129.61 24.02 129.5 23.04 129.08 22.22C128.57 21.22 127.76 20.76 126.55 20.76L111.03 20.76L111.03 28.19ZM111.03 38.58L107.94 38.58L107.94 17.67L126.55 17.67C128.91 17.67 130.79 18.78 131.83 20.8C132.64 22.39 132.71 24.01 132.71 24.47C132.71 24.93 132.64 26.56 131.83 28.14C130.79 30.17 128.91 31.28 126.55 31.28L111.03 31.28L111.03 38.58Z",
@@ -1297,7 +1297,8 @@ const M3 = (() => {
     for (const k of ["logo", (m.type || "Sketch").toLowerCase(), "too"]) x.fill(new Path2D(PRINT[k]), "evenodd");
     x.stroke(new Path2D(PRINT.nibs)); x.font = "700 11.5px Helvetica, Arial, sans-serif"; x.fillText("MADE IN JAPAN", 119, 63.4, 102);
     fit(x, m.code, 19, 700, 60); x.fillText(m.code, 55, 63);
-    fit(x, m.name, 34, 400, 245); x.textBaseline = "middle"; x.fillText(m.name, 318, 35); upload(0, "print", body);
+    fit(x, m.name, 34, 400, 245); x.fillText(m.name, 318, 34 + x.measureText("H").actualBoundingBoxAscent / 2); // capitals centered on the body, whose middle is at 34
+    upload(0, "print", body);
   }
   // Code and name on the colored heads
   function paintHead(m, k) {
@@ -1545,7 +1546,8 @@ function vKeep() {
   Object.assign(v, next); saveVallejo(); render();
 }
 function vDismiss() { vKeep(); B3.leave(() => vdlg.close()); }
-B3.drag(vStage, () => B3.big);
+B3.drag(vStage, () => { if (B3.big) B3.big.home = false; return B3.big; });
+B3.drag(document.getElementById("vallejoGrid"), e => { const c = e.target.closest(".card"); return c && B3.items.get(c.dataset.id); }); // these swing back to face front
 vStage.onclick = e => { const r = document.getElementById("vCanvas").getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) vDismiss(); }; // tapping the dark area closes it
 vStage.onkeydown = e => { const d = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key]; if (d) { e.preventDefault(); B3.turn(...d); } };
 vdlg.addEventListener("close", B3.hide);
