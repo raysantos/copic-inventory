@@ -1,4 +1,4 @@
-# Swatch Drawer
+# Art Studio
 
 My art inventory: a small web app that tracks the markers and paints I own, which ones are low, dry or missing, and which marker nibs are busted. It builds a shopping list from that. It started as a Copic marker inventory, which is why the repo and address still say so.
 

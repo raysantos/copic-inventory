@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Swatch Drawer: art inventory</title>
+<title>Art Studio: art inventory</title>
 <meta name="description" content="An inventory of art markers and paints, with a shopping list for what needs replacing.">
-<meta name="apple-mobile-web-app-title" content="Swatch Drawer">
+<meta name="apple-mobile-web-app-title" content="Art Studio">
 <meta name="theme-color" content="#f2f2f2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -274,7 +274,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1><button class="home" id="home" title="Back to the drawer">Swatch Drawer</button><small id="subtitle"></small></h1>
+    <h1><button class="home" id="home" title="Back to the drawer">Art Studio</button><small id="subtitle"></small></h1>
     <button class="icon-btn off" id="syncBtn" aria-label="Sync"></button>
     <button class="icon-btn" id="themeBtn" aria-label="Toggle light and dark mode"></button>
   </header>
@@ -1676,7 +1676,7 @@ document.getElementById("vCloseX").onclick = vDismiss;
 document.getElementById("vForm").onsubmit = e => e.preventDefault();
 
 /* ---------- The drawer ----------
-   Every collection in one 3D drawer, laid out like the real one Ray can build (the "Swatch Drawer" 3D Builds design). Plain WebGL,
+   Every collection in one 3D drawer, laid out like the real one Ray can build (a 3D Builds design). Plain WebGL,
    units are mm: x from the drawer's inside left, y from its inside front, z up from its floor. If the design changes, change BOX
    and SLOTS here to match. Slots fill in the same order as the grids, and a missing marker or bottle leaves its place empty. */
 const D3 = (() => {
@@ -2124,9 +2124,9 @@ function showTab(t, list = false) {
   const hid = document.getElementById("topbar").getBoundingClientRect().bottom - document.getElementById("dCanvas").getBoundingClientRect().top; if (hid > 0) scrollBy(0, -hid); // not left behind the sticky bar
 }
 document.getElementById("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: "swatch-drawer", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ app: "art-studio", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = `swatch-drawer-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+  a.download = `art-studio-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
 };
 document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
 document.getElementById("importFile").onchange = async e => {
@@ -2136,7 +2136,7 @@ document.getElementById("importFile").onchange = async e => {
     if (Array.isArray(d.acrea)) { acrea = d.acrea; saveAcrea(); }
     if (Array.isArray(d.vallejo)) { vallejo = mergeVallejo(d.vallejo); saveVallejo(); }
     render(); toast(`Imported ${list.length} Sketch` + (Array.isArray(d.acrea) ? ` and ${d.acrea.length} acrea` : "") + (Array.isArray(d.vallejo) ? ` and ${d.vallejo.length} Vallejo` : ""));
-  } catch (err) { toast("That file isn't a Swatch Drawer export"); }
+  } catch (err) { toast("That file isn't an Art Studio export"); }
   e.target.value = "";
 };
 

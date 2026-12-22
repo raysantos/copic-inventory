@@ -1,8 +1,8 @@
-# Swatch Drawer: project context
+# Art Studio: project context
 
 Ray's art inventory: a small web app for his markers and paints. It tracks which colors he owns, marks ones that are low, dry, missing or have busted nibs, and builds a shopping list.
 
-**Rebrand (Dec 2026):** this was "Copic Inventory" until Ray started collecting other paints and asked for more of an art inventory. The name is Swatch Drawer, with "Art inventory" as the tagline. Every brand is an equal collection, so don't use Copic as the name for the whole app. The repo, the web address, the `copic-inventory-v1*` storage keys and the Supabase table keep their old names on purpose: renaming them would break links or lose saved data.
+**Name (Dec 2026):** the app is **Art Studio**, with "Art inventory" as the tagline. It was "Copic Inventory", then "Swatch Drawer" for a day, until Ray asked to rename the GitHub repo and everything else to Art Studio. Every brand is an equal collection, so don't use Copic as the name for the whole app. The `copic-inventory-v1*` storage keys and the Supabase table keep their old names on purpose: nobody sees them, and renaming them would lose saved data on devices that haven't updated.
 
 - **Live:** https://raysantos.github.io/copic-inventory/
 - **Repo:** raysantos/copic-inventory (public). GitHub Pages deploys from `main` / root.
