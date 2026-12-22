@@ -105,7 +105,13 @@
   .v-stage { height: 320px; display: grid; place-items: center; background: var(--bg); touch-action: pan-y; cursor: grab; }
   .v-stage canvas { height: 296px; aspect-ratio: 264 / 806; border-radius: 12px; transition: opacity .14s ease; }
   .v-stage.missing canvas { opacity: .38; }
-  #vdlg .dlg-actions { position: sticky; bottom: 0; padding-top: 12px; background: var(--surface); } /* Save stays in reach under the tall bottle */
+  :is(#dlg, #vdlg) .dlg-actions { position: sticky; bottom: 0; padding-top: 12px; background: var(--surface); } /* Save stays in reach under the 3D view */
+  /* The Copic marker, drawn by M3 */
+  .m-stage { position: relative; height: 250px; background: var(--bg); touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; overflow: hidden; }
+  .m-stage canvas { display: block; width: 100%; height: 100%; transition: opacity .14s ease; }
+  .m-stage.missing canvas { opacity: .38; }
+  .m-stage::after { content: attr(data-hint); position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: var(--muted); pointer-events: none; }
+  @media (max-width: 600px) { .m-stage { height: 215px; } }
   @media (max-width: 600px) { .v-stage { height: 268px; } .v-stage canvas { height: 248px; } }
   .bottle.missing { opacity: .38; outline: 2px dashed var(--muted); outline-offset: 3px; }
   .card:hover .bottle, .card:focus-visible .bottle { transform: translateY(-3px) scale(1.03); }
@@ -266,6 +272,7 @@
   <form method="dialog" id="dlgForm">
     <div class="dlg-swatch" id="dlgSwatch"><b id="dlgTitle"></b>
       <button type="button" class="dlg-x" id="closeX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="m-stage" id="mStage" tabindex="0" role="img" hidden><canvas id="mCanvas"></canvas></div>
     <div class="dlg-body">
       <div class="field"><label>Code</label><input id="fCode" required placeholder="e.g. BG13" list="copicCodes" autocomplete="off"><datalist id="copicCodes"></datalist></div>
       <div class="field"><label>Name</label><input id="fName" readonly tabindex="-1" placeholder="Filled in from the Copic code"></div>
@@ -914,15 +921,16 @@ const B3 = (() => {
   function tick(now) {
     const dt = Math.min(.04, (now - last) / 1000 || .016); last = now;
     moving.forEach(b => {
+      const busy = b.step ? b.step(dt) : false;
       if (!b.held) {
         if (b.home) { // spring back to the nearest front-facing turn
           const target = Math.round((b.yaw + b.vel * .25) / SPAN) * SPAN;
           b.vel += ((target - b.yaw) * 26 - b.vel * 8) * dt; b.pitch *= Math.exp(-7 * dt);
           if (Math.abs(target - b.yaw) < .004 && Math.abs(b.vel) < .02) { b.yaw = b.vel = b.pitch = 0; moving.delete(b); }
-        } else { b.vel *= Math.exp(-2.4 * dt); if (Math.abs(b.vel) < .02) { b.vel = 0; moving.delete(b); } }
+        } else { b.vel *= Math.exp(-2.4 * dt); if (Math.abs(b.vel) < .02) { b.vel = 0; if (!busy) moving.delete(b); } }
         b.yaw += b.vel * dt;
       }
-      draw(b);
+      (b.draw || draw)(b);
     });
     frame = moving.size ? requestAnimationFrame(tick) : 0;
   }
@@ -931,7 +939,7 @@ const B3 = (() => {
   // Sideways drags turn the bottle; up-and-down swipes still scroll the page. With a mouse, up and down tilts it.
   function drag(el, find) {
     let b = null, x0, y0, xp, yp, tp, turned = false, width = 100;
-    el.addEventListener("pointerdown", e => { turned = false; if (e.button || !(b = find(e))) return; x0 = xp = e.clientX; y0 = yp = e.clientY; tp = e.timeStamp; width = b.canvas.clientWidth || 100; });
+    el.addEventListener("pointerdown", e => { turned = false; if (e.button || !(b = find(e))) return; x0 = xp = e.clientX; y0 = yp = e.clientY; tp = e.timeStamp; width = b.wide ? b.canvas.clientWidth / b.wide : b.canvas.clientWidth || 100; });
     el.addEventListener("pointermove", e => {
       if (!b) return;
       if (!b.held) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; b.held = turned = true; b.vel = 0; try { el.setPointerCapture(e.pointerId); } catch {} document.documentElement.classList.add("turning"); }
@@ -975,7 +983,7 @@ const B3 = (() => {
   setup();
   Promise.all(Object.entries(LABEL_SRC).map(([k, src]) => { const im = art[k] = new Image(); im.src = src; return im.decode(); }))
     .then(() => { ready = true; items.forEach(b => { if (b.near) draw(b); }); if (big) draw(big); });
-  return { sync, drag, show, update, hide, turn, items, get big() { return big; }, get webgl() { return !!gl; } };
+  return { sync, drag, wake, calm, stop: b => moving.delete(b), show, update, hide, turn, items, get big() { return big; }, get webgl() { return !!gl; } };
 })();
 function vallejoCard(v) {
   const miss = v.own === "missing", state = miss ? " (missing)" : v.ink === "low" ? " (low)" : v.ink === "dry" ? " (empty)" : "";
@@ -1077,6 +1085,214 @@ function renderShop() {
   };
 }
 
+/* ---------- 3D Copic Sketch marker, shown when a cap is tapped ----------
+   Same idea as B3: plain WebGL, no library, units in mm. The marker lies along x with the chisel end at -74 and the brush end
+   at +74; z is the wide side of the oval and y the thin side, so the print faces up. Proportions are measured from Ray's
+   reference pictures. It starts head-on, looking just like the flat cap in the grid, then swings round into full view.
+   Tapping it takes the caps off, and the nibs show the condition picked in the dialog. */
+const M3 = (() => {
+  const A = 7.5, B = 5.6, START = [-Math.PI / 2, 0], REST = [-.5, .82];
+  const PRINT_SRC = "data:image/webp;base64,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"; // logo and nib icons from Ray's reference picture
+  // Parts: 0 body, 1 grey, 2 nib, 3 cap, 4 colored head, 5 inside of a cap. Rings are { x, z radius, y radius, corner, lean, fray }.
+  const ring = (x, a, b = a * B / A, n = 2.5, lean = 0, fray = 0) => ({ x, a, b, n, lean, fray });
+  const round = (x, r, fray) => ring(x, r, r, 2, 0, fray);
+  // Neck: from the full oval down to a round holder, as [distance from the body, how far along the taper]
+  const neck = (x0, dir) => [ring(x0, 0), ring(x0, A * .94), ...[[1.2, .93, .03], [3, .84, .12], [5, .7, .32], [7, .57, .58], [9, .48, .82], [11.5, .43, .97], [15.4, .4, 1]]
+    .map(([d, k, t]) => ring(x0 + dir * d, A * k, (B * .94 * (1 - t) + A * k * t), 2.5 - .5 * t)), round(x0 + dir * 15.5, 2.75), round(x0 + dir * 17, 2.7), round(x0 + dir * 17, 0)];
+  const cap = (x0, dir) => { const o = (d, k) => ring(x0 + dir * d, A * k); return [
+    [3, [o(0, .91), o(.05, .99), o(.3, 1), o(30.5, 1)]],
+    [5, [o(0, .91), o(24, .88), o(24, 0)]],
+    [4, [o(30.5, 1), o(33, .995), o(34.1, .97), o(34.9, .92), o(35.4, .84), o(35.65, .72), o(35.8, .45), o(35.85, 0)]] ]; };
+  function brushNib(state) {
+    const x = 55;
+    if (state === "broken") return [round(x, 2.2), round(x + 2.5, 2.3), round(x + 4.2, 2.2, .1), round(x + 5.4, 1.8, .35), round(x + 5.2, .9, .3), round(x + 4.4, 0)]; // snapped off short
+    if (state === "worn") return [round(x, 2.2), round(x + 2.5, 2.3), round(x + 5, 2.1, .08), round(x + 7, 2.05, .3), round(x + 8.6, 2.2, .6), round(x + 7.6, .8, .5), round(x + 6.4, 0)]; // splayed
+    return [round(x, 2.2), round(x + 2.5, 2.3), round(x + 4.5, 2.15), round(x + 6.5, 1.75), round(x + 8.3, 1.15), round(x + 9.6, .55), round(x + 10.4, .12), round(x + 10.5, 0)];
+  }
+  function chiselNib(state) {
+    const x = -55;
+    if (state === "fine") return [round(x, 1.3), round(x - 3.6, 1.2), round(x - 3.8, .75), round(x - 6.2, .6), round(x - 6.6, .3), round(x - 6.7, 0)];
+    const r = (d, a, b, n, lean) => ring(x - d, a, b, n, lean);
+    if (state === "worn") return [r(0, 2.4, 1.3, 9, 0), r(3.4, 2.4, 1.3, 7, .1), r(4.6, 2.1, 1.15, 4, .25), r(5.3, 1.5, .8, 3, .3), r(5.6, 0, 0, 3, 0)]; // corners rounded over
+    return [r(0, 2.4, 1.3, 9, 0), r(5.7, 2.4, 1.3, 9, .55), r(5.9, 2.25, 1.15, 9, .55), r(5.9, 0, 0, 9, 0)];
+  }
+  const VERT = `#version 300 es
+    in vec4 pos; in vec3 nrm; in float grp; uniform mat3 turn, view; uniform vec4 lens; uniform vec3 capL, capR; out vec3 vN, vP, vC, vW; flat out int vPart;
+    void main() {
+      vec3 p = pos.xyz + (grp < -.5 ? capL : grp > .5 ? capR : vec3(0));
+      vec3 w = turn * p; vC = view * w; vC.z -= lens.z; vN = view * turn * nrm; vP = pos.xyz; vW = turn * pos.xyz; vPart = int(pos.w + .5);
+      float n = max(5., lens.z - 120.), f = lens.z + 120.; // depth range hugs the marker
+      gl_Position = vec4(vC.x * lens.x, vC.y * lens.y + lens.w * -vC.z, (-vC.z * (f + n) - 2. * f * n) / (f - n), -vC.z);
+    }`;
+  const FRAG = `#version 300 es
+    precision highp float;
+    in vec3 vN, vP, vC, vW; flat in int vPart; out vec4 o;
+    uniform vec3 ink, nib; uniform float level, shut; uniform sampler2D print, head; uniform vec3 capL, capR; uniform mat3 turn;
+    float light(vec3 r, vec3 c, vec2 h, float soft) {
+      vec3 n = normalize(c); float d = dot(r, n); if (d <= .01) return 0.;
+      vec3 p = r * dot(c, n) / d - c, u = normalize(cross(vec3(0, 1, 0), n)), v = cross(n, u);
+      vec2 q = abs(vec2(dot(p, u), dot(p, v)));
+      return (1. - smoothstep(h.x - soft, h.x + soft, q.x)) * (1. - smoothstep(h.y - soft, h.y + soft, q.y));
+    }
+    float seam(float x, float at) { float w = clamp(fwidth(x), .16, .5); return 1. - smoothstep(0., w, abs(x - at)); }
+    float pill(vec2 p, float half_, float r) { p.x = max(abs(p.x) - half_, 0.); return smoothstep(r + 5., r - 4., length(p)); }
+    void main() {
+      if (vPart == 9) { // soft shadow on the table
+        float s = max(pill(vP.xz, mix(56., 66., shut), 7.), max(pill(vP.xz - capL.xz + vec2(56, 0), 11., 7.), pill(vP.xz - capR.xz - vec2(56, 0), 11., 7.)) * smoothstep(.05, .5, 1. - shut));
+        o = vec4(0, 0, 0, .3 * s); return;
+      }
+      vec3 V = normalize(-vC), N = normalize(vN), base = vec3(.93, .93, .925); float nv = dot(N, V); if (nv < 0.) N = normalize(N - V * nv); // keeps the outline clean
+      float gloss = 1., soft = .8, dim = 1.;
+      if (vPart == 0) {
+        vec2 uv = vec2((vP.x + 34.1) / 66.8, (vP.z + 3.69) / 8.24);
+        vec4 t = texture(print, uv) * step(0., vP.y) * step(abs(uv.x - .5), .5) * step(abs(uv.y - .5), .5); // premultiplied
+        base = base * (1. - t.a) + t.rgb; dim -= .35 * max(seam(vP.x, -38.1), seam(vP.x, 36.6));
+      } else if (vPart == 1) { base = vec3(.64, .64, .65); dim -= .35 * seam(vP.x, 38.5); }
+      else if (vPart == 2) { base = nib; gloss = .15; soft = 3.; }
+      else if (vPart == 3) dim -= .25 * max(seam(abs(vP.x), 68.9), max(seam(vP.x, -38.3), seam(vP.x, 38.7)));
+      else if (vPart == 5) { base *= .5; gloss = 0.; }
+      else {
+        // The colored head works like the cap in the grid: a hard ink line, pale above it
+        float e = fwidth(vW.y); base = mix(ink, mix(ink, vec3(.98), .78), smoothstep(level - e, level + e, vW.y));
+        vec4 t = texture(head, vec2(.5 - sign(vP.x) * vP.z / 15., .5 - vP.y / 11.2)) * smoothstep(71.6, 72.4, abs(vP.x));
+        base = base * (1. - t.a) + t.rgb;
+      }
+      vec3 R = reflect(-V, N);
+      float d = dot(N, normalize(vec3(-.3, .75, .6))) * .5 + .5, shade = mix(.45, 1., smoothstep(.12, .86, d));
+      float f = .05 + .4 * pow(1. - max(dot(N, V), 0.), 4.);
+      float spec = 5. * light(R, vec3(-2, 9, 4), vec2(9, 1.6), soft) + 2.4 * light(R, vec3(9, 3, 6), vec2(1.6, 5), soft) + 1.2 * light(R, vec3(-8, 4, 8), vec2(2.5, 3), soft) + .1;
+      o = vec4(min(base * shade * dim, 1.) + min(spec * f, .45) * gloss, 1.);
+    }`;
+
+  const NAMES = ["turn", "view", "lens", "capL", "capR", "ink", "nib", "level", "shut", "print", "head"];
+  let gl, uni, count = 0, buf, meshFor = "", tex = {}, b = null, art = null;
+  const canvas = document.getElementById("mCanvas"), stage = document.getElementById("mStage");
+
+  function setup() {
+    gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
+    if (!gl) return;
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s); }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { if (!gl.isContextLost()) { console.error("Marker shader failed", gl.getProgramInfoLog(prog)); gl = null; } return; }
+    gl.useProgram(prog); buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    for (const [name, size, at] of [["pos", 4, 0], ["nrm", 3, 16], ["grp", 1, 28]]) { const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 32, at); }
+    uni = Object.fromEntries(NAMES.map(k => [k, gl.getUniformLocation(prog, k)]));
+    gl.uniform1i(uni.print, 0); gl.uniform1i(uni.head, 1);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    tex = {}; meshFor = "";
+  }
+  canvas.addEventListener("webglcontextlost", e => e.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => { setup(); if (b) { paint(); draw(); } });
+
+  // Skin a run of rings. Corners sharper than about 35 degrees stay crisp.
+  function loft(out, rings, part, grp, dir = 1) { // dir -1: the rings run towards the chisel end, so the triangles face the other way
+    const SEG = 72, sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const unit = p => { const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
+    const at = (r, s) => { const t = s / SEG * 2 * Math.PI, c = Math.cos(t), k = Math.sin(t), pw = v => Math.sign(v) * Math.abs(v) ** (2 / r.n);
+      const f = 1 + r.fray * (.5 * Math.sin(t * 7) + .3 * Math.sin(t * 11 + 1)), z = r.a * pw(c) * f; return [r.x + r.lean * z + r.fray * Math.sin(t * 9) * 1.1, r.b * pw(k) * f, z]; };
+    const P = rings.map(r => Array.from({ length: SEG }, (_, s) => at(r, s))), w = s => (s + SEG) % SEG;
+    // Face normals, then averages across soft edges (around the marker always; along it only where the outline is smooth)
+    const F = rings.slice(1).map((_, i) => Array.from({ length: SEG }, (_, s) => { const p = P[i][s], q = P[i][w(s + 1)], r = P[i + 1][w(s + 1)], t = P[i + 1][s], u = sub(r, p), v = sub(t, q);
+      return unit([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]); }));
+    const mix = (n, list) => unit(list.reduce((m, x) => x && dot(x, n) > .82 ? [m[0] + x[0], m[1] + x[1], m[2] + x[2]] : m, [0, 0, 0]));
+    const N = (i, j, s, face) => { const n = F[i][face]; const o = F[j]; return mix(n, [F[i][w(s - 1)], F[i][w(s)], o && o[w(s - 1)], o && o[w(s)]]); };
+    F.forEach((_, i) => { for (let s = 0; s < SEG; s++) {
+      const v = (p, n) => out.push(...p, part, -dir * n[0], -dir * n[1], -dir * n[2], grp), s1 = w(s + 1);
+      const a = [P[i][s], N(i, i - 1, s, s)], c = [P[i][s1], N(i, i - 1, s + 1, s)], d = [P[i + 1][s1], N(i, i + 1, s + 1, s)], e = [P[i + 1][s], N(i, i + 1, s, s)];
+      (dir > 0 ? [a, d, c, a, e, d] : [a, c, d, a, d, e]).forEach(k => v(...k));
+    } });
+  }
+  function build() {
+    const key = b.m.brush + b.m.chisel; if (key === meshFor) return; meshFor = key;
+    const out = [];
+    loft(out, [ring(-38.2, 0), ring(-38.2, A * .985), ring(-38, A), ring(36.6, A)], 0, 0);
+    loft(out, neck(-38.2, -1), 0, 0, -1);
+    loft(out, [ring(36.6, A), ring(38.4, A), ring(38.6, A * .985), ring(38.6, 0)], 1, 0);
+    loft(out, neck(38.6, 1), 1, 0);
+    loft(out, brushNib(b.m.brush), 2, 0); loft(out, chiselNib(b.m.chisel), 2, 0, -1);
+    // The inside of a cap faces inwards
+    cap(-38.25, -1).forEach(([part, r]) => loft(out, r, part, -1, part === 5 ? 1 : -1)); cap(38.65, 1).forEach(([part, r]) => loft(out, r, part, 1, part === 5 ? -1 : 1));
+    const y = -B - .1, q = (x, z) => out.push(x, y, z, 9, 0, 1, 0, 0); // the shadow is drawn last
+    q(-100, -40); q(100, -40); q(100, 60); q(-100, -40); q(100, 60); q(-100, 60);
+    const data = new Float32Array(out); count = data.length / 8; gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  }
+
+  function upload(unit, name, c) {
+    gl.activeTexture(gl.TEXTURE0 + unit); if (!tex[name]) tex[name] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex[name]);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  }
+  // Text for this marker: code and name on the body, and on both heads as on the cap in the grid
+  function paint() {
+    if (!gl || gl.isContextLost()) return;
+    const { m } = b, sheet = (w, h, k) => { const c = document.createElement("canvas"); c.width = w * k; c.height = h * k; const x = c.getContext("2d"); x.scale(k, k); return [c, x]; };
+    const fit = (x, text, size, weight, width) => { const f = s => { x.font = `${weight} ${s}px Helvetica, Arial, sans-serif`; }; f(size); const w = x.measureText(text).width; if (w > width) f(size * width / w); };
+    const [body, x] = sheet(616, 76, 3); if (art) x.drawImage(art, 0, 0, 616, 76);
+    x.fillStyle = "#484c68"; fit(x, m.code, 19, 700, 60); x.fillText(m.code, 55, 63);
+    fit(x, m.name, 34, 400, 245); x.textBaseline = "middle"; x.fillText(m.name, 318, 35); upload(0, "print", body);
+    const [end, y] = sheet(132, 98, 4), low = m.own !== "missing" && m.ink === "low"; y.textAlign = "center"; y.fillStyle = m.own === "missing" ? readable(m.hex) : fadedFg(m.hex, m.ink);
+    fit(y, m.code, 25, 700, 84); y.fillText(m.code, 66, 49); if (low) y.fillStyle = readable(m.hex);
+    const words = m.name.split(" "), lines = []; y.font = "400 12px Helvetica, Arial, sans-serif"; // name on one or two lines
+    words.forEach(w => { const i = lines.length - 1; if (i >= 0 && (i === 1 || y.measureText(lines[i] + " " + w).width < 88)) lines[i] += " " + w; else lines.push(w); });
+    lines.forEach((l, i) => { fit(y, l, 12, 400, 92); y.fillText(l, 66, 63 + i * 12.5); }); upload(1, "head", end);
+  }
+
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, clamp = (v, a, z) => Math.max(a, Math.min(z, v));
+  // Caps slide off along the marker, then settle on the table in front of it
+  const capAt = dir => { const o = b.open, out = ease(clamp(o / .5, 0, 1)), down = ease(clamp((o - .4) / .6, 0, 1)); return [dir * (30 * out - 40 * down), 0, 21 * down]; };
+  function draw() {
+    if (!b || !gl || gl.isContextLost() || !count) return;
+    const w = canvas.width, h = canvas.height, { yaw } = b, tilt = b.tilt + b.pitch, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const turn = [cy, 0, -sy, 0, 1, 0, sy, 0, cy], view = [1, 0, 0, 0, ct, st, 0, -st, ct]; // columns
+    const L = capAt(-1), R = capAt(1), tan = .2, tx = tan * w / h, pts = [];
+    // Stand just far enough back to fit everything: this alone gives the zoom from the head to the whole marker
+    const box = (x0, x1, dx, dz) => { for (const x of [x0, x1]) for (const y of [-B, B]) for (const z of [-A, A]) pts.push([x + dx, y, z + dz]); };
+    box(-66 - 8 * (1 - b.open), 66 + 8 * (1 - b.open), 0, 0); if (b.open) { box(-74, -38, L[0], L[2]); box(38, 74, R[0], R[2]); }
+    const seen = pts.map(([x, y, z]) => { const X = x * cy + z * sy, Z = -x * sy + z * cy; return [X, y * ct - Z * st, y * st + Z * ct]; });
+    let far = 0; const pad = 1.1; let mid = 0;
+    for (let k = 0; k < 6; k++) { // center it up and down, then find the distance
+      far = Math.max(...seen.map(([X, Y, Z]) => Math.max(Math.abs(X) * pad / tx, Math.abs(Y - mid) * pad / tan) + Z));
+      const ys = seen.map(([, Y, Z]) => Y / (far - Z)); mid = (Math.max(...ys) + Math.min(...ys)) / 2 * far;
+    }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), ink = rgb(b.m.hex), missing = b.m.own === "missing", pale = !missing && b.m.ink === "dry" ? .7 : !missing && b.m.ink === "low" ? .3 : 0;
+    gl.uniformMatrix3fv(uni.turn, false, turn); gl.uniformMatrix3fv(uni.view, false, view);
+    gl.uniform4f(uni.lens, 1 / tx, .88 / tan, far, .1 - .88 * mid / far / tan); gl.uniform3fv(uni.capL, L); gl.uniform3fv(uni.capR, R);
+    gl.uniform3fv(uni.ink, ink); gl.uniform3fv(uni.nib, ink.map(v => { const wet = v * .72; return wet + (.88 - wet) * pale; })); // a wet nib is darker than the swatch
+    gl.uniform1f(uni.level, missing || b.m.ink === "ok" ? 100 : b.m.ink === "low" ? 0 : -4.4); gl.uniform1f(uni.shut, 1 - b.open);
+    gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, count - 6);
+    gl.enable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, count - 6, 6);
+  }
+
+  // Called every frame while it moves; true means there's more to come
+  function step(dt) {
+    if (b.t < 1) { // the entrance: hold on the head for a moment, then swing round
+      b.t = b.held ? 1 : Math.min(1, b.t + dt / 1.7);
+      if (!b.held) { const k = ease(clamp((b.t - .14) / .86, 0, 1)); b.yaw = START[0] + (REST[0] - START[0]) * k; b.tilt = START[1] + (REST[1] - START[1]) * k; }
+    } else if (b.open !== b.want) b.open = b.open < b.want ? Math.min(b.want, b.open + dt / 1.1) : Math.max(b.want, b.open - dt / 1.1);
+    return b.t < 1 || b.open !== b.want;
+  }
+  const caps = on => { if (!b) return; b.want = on ? 1 : 0; stage.dataset.hint = on ? "Drag to turn it, tap to put the caps back" : "Drag to turn it, tap to take the caps off"; if (B3.calm.matches) { b.open = b.want; draw(); } else B3.wake(b); };
+  const label = () => stage.setAttribute("aria-label", `3D Copic marker ${b.m.code} ${b.m.name}. Drag it or use the arrow keys to turn it, and tap it or press Enter to take the caps off.`);
+  function show(m) {
+    hide(); stage.hidden = !gl || !m.code; if (stage.hidden) return;
+    const k = clamp((devicePixelRatio || 1) * 1.5, 2, 4); canvas.width = Math.round(stage.clientWidth * k); canvas.height = Math.round(stage.clientHeight * k);
+    const calm = B3.calm.matches, bad = m.brush !== "ok" || m.chisel !== "chisel";
+    b = { canvas, m: { ...m }, yaw: calm ? REST[0] : START[0], tilt: calm ? REST[1] : START[1], pitch: 0, vel: 0, home: false, t: calm ? 1 : 0, open: 0, want: 0, step, draw, wide: 2.2 };
+    stage.classList.toggle("missing", m.own === "missing"); label(); build(); paint(); draw(); caps(bad); // a nib problem is worth showing straight away
+  }
+  function update(o) { if (!b) return; const nib = "brush" in o && (o.brush !== b.m.brush || o.chisel !== b.m.chisel); Object.assign(b.m, o); stage.classList.toggle("missing", b.m.own === "missing"); build(); paint(); if (nib) caps(true); draw(); }
+  function hide() { if (b) B3.stop(b); b = null; }
+  const turn = (dx, dy) => { if (!b) return; b.t = 1; b.yaw += dx; b.pitch = clamp(b.pitch + dy, -.55, .65); draw(); };
+
+  setup();
+  if (!gl) stage.hidden = true;
+  const im = new Image(); im.src = PRINT_SRC; im.decode().then(() => { art = im; if (b) { paint(); draw(); } }).catch(() => {});
+  return { show, update, hide, turn, toggle: () => b && caps(!b.want), get item() { return b; }, get webgl() { return !!gl; } };
+})();
+
 /* ---------- Dialog ---------- */
 const dlg = document.getElementById("dlg");
 const segState = {};
@@ -1085,6 +1301,7 @@ function buildSegs() {
     const f = seg.dataset.field;
     seg.innerHTML = OPTIONS[f].map(([v, l]) => `<button type="button" data-v="${v}" class="${segState[f] === v ? "on" : ""}">${l}</button>`).join("");
     seg.onclick = e => { const b = e.target.closest("button"); if (!b) return; segState[f] = b.dataset.v; buildSegs();
+      if (f in { own: 1, ink: 1, brush: 1, chisel: 1 }) M3.update({ own: segState.own, ink: segState.ink, brush: segState.brush, chisel: segState.chisel });
       if (f === "vink" || f === "vown") { B3.update({ ink: segState.vink, own: segState.vown }); document.getElementById("vStage").classList.toggle("missing", segState.vown === "missing"); } };
   });
 }
@@ -1095,7 +1312,8 @@ function paintSwatch() {
   sw.style.background = hex; sw.style.color = readable(hex);
   document.getElementById("dlgTitle").textContent = document.getElementById("fCode").value.toUpperCase() || "New marker";
 }
-function openDialog(m) {
+const showMarker = d => M3.show({ code: d.code, name: d.name, hex: d.hex, own: segState.own, ink: segState.ink, brush: segState.brush, chisel: segState.chisel });
+function openDialog(m, from) {
   editing = m ? m.id : null;
   const d = m || { code: "", name: "", hex: "#cccccc", qty: 1, type: "Sketch", ink: "ok", brush: "ok", chisel: "chisel", notes: "" };
   const codeIn = document.getElementById("fCode");
@@ -1108,15 +1326,24 @@ function openDialog(m) {
   Object.assign(segState, { own: d.own || "have", ink: d.ink, brush: d.brush, chisel: d.chisel });
   document.getElementById("delBtn").style.visibility = m ? "visible" : "hidden";
   buildSegs(); paintSwatch();
-  dlg.showModal();
+  dlg.showModal(); dlg.scrollTop = 0; showMarker(d);
+  // Grow out of the cap that was tapped
+  if (from && !B3.calm.matches) { const a = from.getBoundingClientRect(), z = dlg.getBoundingClientRect(), x = a.left + a.width / 2 - z.left - z.width / 2, y = a.top + a.height / 2 - z.top - z.height / 2;
+    dlg.animate([{ transform: `translate(${x}px, ${y}px) scale(.2)`, opacity: 0 }, { opacity: 1, offset: .5 }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.8,.3,1)" }); }
 }
 document.getElementById("copicCodes").innerHTML = Object.entries(COPIC).map(([c, n]) => `<option value="${c}">${n}</option>`).join("");
 document.getElementById("fCode").oninput = () => {
   const code = document.getElementById("fCode").value.trim().toUpperCase();
   document.getElementById("fName").value = COPIC[code] || "";
   dlgHex = COPIC_HEX(code) || "#cccccc";
-  paintSwatch();
+  paintSwatch(); showMarker({ code: COPIC[code] ? code : "", name: COPIC[code], hex: dlgHex });
 };
+dlg.addEventListener("close", M3.hide);
+const mStage = document.getElementById("mStage");
+B3.drag(mStage, () => M3.item);
+mStage.onclick = M3.toggle;
+mStage.onkeydown = e => { const d = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key];
+  if (d) M3.turn(...d); else if (e.key === "Enter" || e.key === " ") M3.toggle(); else return; e.preventDefault(); };
 document.getElementById("qMinus").onclick = () => { const s = document.getElementById("fQty"); s.textContent = Math.max(1, +s.textContent - 1); };
 document.getElementById("qPlus").onclick = () => { const s = document.getElementById("fQty"); s.textContent = +s.textContent + 1; };
 document.getElementById("cancelBtn").onclick = () => dlg.close();
@@ -1210,7 +1437,7 @@ document.getElementById("vForm").onsubmit = e => {
 };
 
 /* ---------- Events ---------- */
-document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
+document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id), c.querySelector(".cap")); };
 document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (!s) return;
   filter.status = filter.status === s.dataset.status ? "" : s.dataset.status; showTab("markers"); render(); };
 document.getElementById("search").oninput = e => { filter.q = e.target.value; render(); };
