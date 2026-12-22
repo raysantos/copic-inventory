@@ -100,7 +100,7 @@
   .bottle { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 92px; transition: transform .14s ease; }
   .bottle .nozzle { width: 38%; height: 26px; background: #26262a; clip-path: polygon(36% 0, 64% 0, 74% 46%, 100% 54%, 100% 100%, 0 100%, 0 54%, 26% 46%); }
   [data-theme="dark"] .bottle .nozzle { background: #4b4b51; }
-  .bottle .cap.low { padding-bottom: 8px; } /* keeps the code above the ink line */
+  .bottle .cap.low { padding-bottom: 3px; } .bottle .cap.low .name { margin-top: 6px; } /* code above the ink line, name below it */
   .bottle .ring { width: 44%; height: 6px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.14); }
   .bottle .ring.game { background: #d8232f; }
   .bottle .cap { aspect-ratio: 92 / 104; border-radius: 20px 20px 10px 10px; max-width: none; padding: 0 6%; margin-top: 1px; }
@@ -317,6 +317,8 @@
     <div class="dlg-swatch" id="vSwatch"><b id="vTitle"></b>
       <button type="button" class="dlg-x" id="vCloseX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="dlg-body">
+      <div class="field"><label>Bottles</label>
+        <div class="stepper"><button type="button" id="vMinus" aria-label="One fewer">−</button><span id="vQty">1</span><button type="button" id="vPlus" aria-label="One more">+</button></div></div>
       <div class="field"><label>In collection</label><div class="seg" data-field="vown"></div></div>
       <div class="field"><label>Paint</label><div class="seg" data-field="vink"></div></div>
       <div class="field"><label>Notes</label><textarea id="vNotes" placeholder="Optional"></textarea></div>
@@ -465,26 +467,32 @@ const ACREA_SEED = ACREA_DATA.map(([name, hex, metal]) => ({ id: "acrea:" + name
 const AKEY = "copic-inventory-v1-acrea"; // separate list, so the Sketch data and its migrations are untouched
 
 /* ---------- Vallejo paints: the bottles Ray owns, codes and names read from the labels (Dec 2026).
-   Hex values are the approximate colors listed on scalemates.com, except 70.950, 72.054 and the mediums, which are estimates.
-   To add a bottle, add a row here: loadVallejo() merges new rows into saved data, so no migration is needed. 1 = metallic. ---------- */
+   Hex values are the approximate colors listed on scalemates.com, except 70.950, 72.051, 72.054 and the mediums, which are estimates.
+   To add a bottle, add a row here: loadVallejo() merges new rows into saved data, so no migration is needed. Fourth value 1 = metallic, fifth = bottles owned if more than one. ---------- */
 const VALLEJO_DATA = {
   "Game Color": [
-    ["72.006","Sun Yellow","#FEE300"],["72.008","Orange Fire","#F15403"],["72.020","Imperial Blue","#1C2343"],["72.021","Magic Blue","#006EB5"],
-    ["72.028","Dark Green","#18542D"],["72.030","Goblin Green","#276D2F"],["72.036","Bronze Brown","#B16921"],["72.040","Leather Brown","#80622E"],
-    ["72.043","Beasty Brown","#584732"],["72.049","Stonewall Grey","#9F9F9F"],["72.052","Silver","#949D9D",1],["72.054","Dark Gunmetal","#4A4A4B",1],
-    ["72.076","Alien Purple","#7161A8"],["72.114","Lustful Purple","#B385BA"],["72.118","Sunrise Blue","#82C4E8"],["72.121","Ghost Green","#84C18D"]
+    ["72.001","Dead White","#FFFFFF"],["72.006","Sun Yellow","#FEE300"],["72.008","Orange Fire","#F15403"],["72.010","Bloody Red","#D41C1A"],
+    ["72.015","Hexed Lichen","#4B2753"],["72.019","Night Blue","#202430"],["72.020","Imperial Blue","#1C2343"],["72.021","Magic Blue","#006EB5"],
+    ["72.022","Ultramarine Blue","#373A67"],["72.028","Dark Green","#18542D",0,2],["72.029","Sick Green","#3E6137"],["72.030","Goblin Green","#276D2F"],
+    ["72.034","Bone White","#BEA374"],["72.036","Bronze Brown","#B16921"],["72.040","Leather Brown","#80622E"],["72.043","Beasty Brown","#584732"],
+    ["72.049","Stonewall Grey","#9F9F9F"],["72.051","Black","#1E1E20"],["72.052","Silver","#949D9D",1],["72.054","Dark Gunmetal","#4A4A4B",1],
+    ["72.055","Polished Gold","#D2AE22",1],["72.076","Alien Purple","#7161A8"],["72.114","Lustful Purple","#B385BA"],["72.116","Midnight Purple","#24102D"],
+    ["72.118","Sunrise Blue","#82C4E8"],["72.121","Ghost Green","#84C18D"],["72.123","Angel Green","#2C4B21"]
   ],
   "Model Color": [
-    ["70.801","Brass","#8F6C36",1],["70.835","Salmon Rose","#F4A288"],["70.845","Sunny Skintone","#EFAD6E"],["70.847","Dark Sand","#C9AC82"],
-    ["70.863","Gunmetal Grey","#A09F9F",1],["70.872","Chocolate Brown","#514A40"],["70.927","Dark Flesh","#D29866"],["70.950","Black","#1E1E20"],
-    ["70.981","Orange Brown","#B56D42"],["70.996","Gold","#C7AA5A",1],["70.998","Bronze","#534F3D",1]
+    ["70.800","Gunmetal Blue","#354B62",1],["70.801","Brass","#8F6C36",1],["70.803","Brown Rose","#B5838C"],["70.815","Basic Skintone","#E9AC8D"],
+    ["70.828","Mahogany Ink","#453A34"],["70.835","Salmon Rose","#F4A288"],["70.845","Sunny Skintone","#EFAD6E"],["70.847","Dark Sand","#C9AC82"],
+    ["70.860","Medium Flesh Tone","#C18237"],["70.863","Gunmetal Grey","#A09F9F",1],["70.872","Chocolate Brown","#514A40"],["70.878","Old Gold","#998455",1],
+    ["70.923","Japanese Uniform WWII","#977943"],["70.927","Dark Flesh","#D29866"],["70.928","Light Flesh","#F3D4B8"],["70.939","Smoke Ink","#3F3E39"],
+    ["70.950","Black","#1E1E20"],["70.955","Flat Flesh","#D9A87A"],["70.981","Orange Brown","#B56D42"],["70.983","Flat Earth","#6C5641"],
+    ["70.996","Gold","#C7AA5A",1],["70.997","Silver","#CED5D4",1],["70.998","Bronze","#534F3D",1],["70.999","Copper","#955E40",1]
   ],
   "Mediums": [
     ["70.400","Plastic Putty","#F1EFE8"],["70.510","Gloss Varnish","#EDF1F3"],["70.523","Liquid Mask","#BFE3DC"],["70.596","Glaze Medium","#F4F4F0"]
   ]
 };
-const VALLEJO_SEED = Object.entries(VALLEJO_DATA).flatMap(([range, rows]) => rows.map(([code, name, hex, metal]) => ({ id: "vallejo:" + code,
-  code, name, range, hex, metallic: !!metal, own: "have", ink: "ok", notes: "" })));
+const VALLEJO_SEED = Object.entries(VALLEJO_DATA).flatMap(([range, rows]) => rows.map(([code, name, hex, metal, qty]) => ({ id: "vallejo:" + code,
+  code, name, range, hex, metallic: !!metal, qty: qty || 1, own: "have", ink: "ok", notes: "" })));
 const VKEY = "copic-inventory-v1-vallejo";
 
 const OPTIONS = {
@@ -586,7 +594,7 @@ function saveAcrea() { try { localStorage.setItem(AKEY, JSON.stringify(acrea)); 
 // Saved status wins; code, name and color always come from the seed, and seed rows the saved copy lacks are added.
 function mergeVallejo(saved) {
   const known = new Set(VALLEJO_SEED.map(v => v.id));
-  return VALLEJO_SEED.map(v => { const s = saved.find(x => x.id === v.id) || {}; return { ...v, own: s.own || v.own, ink: s.ink || v.ink, notes: s.notes || "" }; })
+  return VALLEJO_SEED.map(v => { const s = saved.find(x => x.id === v.id) || {}; return { ...v, qty: s.qty || v.qty, own: s.own || v.own, ink: s.ink || v.ink, notes: s.notes || "" }; })
     .concat(saved.filter(x => x && x.id && !known.has(x.id)));
 }
 function loadVallejo() {
@@ -647,7 +655,7 @@ function render() {
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const missingPaints = vallejo.filter(v => v.own === "missing").length;
   const missingAll = missing + acrea.filter(a => a.own === "missing").length;
-  document.getElementById("subtitle").textContent = `You have ${markers.length} Sketch and ${plural(acrea.length, "acrea marker", "acrea markers")}, plus ${plural(vallejo.length, "Vallejo bottle", "Vallejo bottles")}.` +
+  document.getElementById("subtitle").textContent = `You have ${markers.length} Sketch and ${plural(acrea.length, "acrea marker", "acrea markers")}, plus ${plural(vallejo.reduce((n, v) => n + v.qty, 0), "Vallejo bottle", "Vallejo bottles")}.` +
     (missingAll ? ` ${plural(missingAll, "marker is", "markers are")} missing.` : "") +
     (missingPaints ? ` ${plural(missingPaints, "bottle is", "bottles are")} missing.` : "");
 
@@ -747,6 +755,7 @@ function vallejoCard(v) {
     <div class="bottle${miss ? " missing" : ""}"><i class="nozzle"></i><i class="ring${v.range === "Game Color" ? " game" : ""}"></i>
       <div class="cap${v.metallic ? " metal" : ""}${level}" style="background:${esc(v.hex)};color:${miss ? readable(v.hex) : fadedFg(v.hex, v.ink)}">
         <span class="code">${esc(v.code)}</span><span class="name"${level === " low" ? ` style="color:${readable(v.hex)}"` : ""}>${esc(v.name)}</span>
+        ${v.qty > 1 ? `<span class="qty"${level ? ` style="position:absolute;color:${readable(v.hex)}"` : ""}>×${v.qty}</span>` : ""}
       </div></div>
   </button>`;
 }
@@ -794,7 +803,7 @@ function renderShop() {
   if (vallejoList.length) {
     html += `<h3 class="section-title">Replace Vallejo paints</h3><div class="list">` +
       vallejoList.map(v => `<div class="row"><div class="sw" style="background:${esc(v.hex)}"></div>
-        <div class="what"><b>${esc(v.code)} ${esc(v.name)}</b><span>Vallejo ${esc(v.range)} · ${v.own === "missing" ? "Missing" : v.ink === "dry" ? "Empty" : "Low"}</span></div>
+        <div class="what"><b>${esc(v.code)} ${esc(v.name)}</b><span>Vallejo ${esc(v.range)} · ${v.own === "missing" ? "Missing" : v.ink === "dry" ? "Empty" : "Low"}${v.qty > 1 ? ` · you have ${v.qty}` : ""}</span></div>
         <a href="https://www.amazon.com/s?k=${encodeURIComponent(`Vallejo ${v.range === "Mediums" ? "" : v.range + " "}${v.code} ${v.name}`)}" target="_blank" rel="noopener">Buy ↗</a>
         <span class="price">—</span></div>`).join("") + `</div>`;
   }
@@ -949,9 +958,12 @@ document.getElementById("vallejoGrid").onclick = e => {
   sw.style.background = v.hex; sw.style.color = readable(v.hex);
   document.getElementById("vTitle").textContent = `${v.code} ${v.name}`;
   document.getElementById("vNotes").value = v.notes || "";
+  document.getElementById("vQty").textContent = v.qty;
   Object.assign(segState, { vown: v.own, vink: v.ink });
   buildSegs(); vdlg.showModal();
 };
+document.getElementById("vMinus").onclick = () => { const s = document.getElementById("vQty"); s.textContent = Math.max(1, +s.textContent - 1); };
+document.getElementById("vPlus").onclick = () => { const s = document.getElementById("vQty"); s.textContent = +s.textContent + 1; };
 document.getElementById("vCancel").onclick = () => vdlg.close();
 document.getElementById("vCloseX").onclick = () => vdlg.close();
 let vDownOnBackdrop = false;
@@ -960,7 +972,7 @@ vdlg.addEventListener("click", e => { if (e.target === vdlg && vDownOnBackdrop) 
 document.getElementById("vForm").onsubmit = e => {
   e.preventDefault();
   const v = vallejo.find(x => x.id === vEditing); if (!v) return;
-  Object.assign(v, { own: segState.vown, ink: segState.vink, notes: document.getElementById("vNotes").value.trim() });
+  Object.assign(v, { qty: +document.getElementById("vQty").textContent, own: segState.vown, ink: segState.vink, notes: document.getElementById("vNotes").value.trim() });
   saveVallejo(); vdlg.close(); render(); toast(`Saved ${v.name}`);
 };
 
