@@ -97,15 +97,11 @@
   .cap.acrea { aspect-ratio: 1; border-radius: 50%; max-width: 112px; padding: 0 10%; } /* acrea caps are round */
   .cap.acrea .code { font-size: 14px; font-weight: 600; line-height: 1.15; padding: 0 4px; }
   /* Vallejo paints are real 3D dropper bottles, drawn by B3 (see the script). Each canvas holds one bottle. */
-  .bottle { position: relative; width: 100px; aspect-ratio: 264 / 806; border-radius: 16px; transition: transform .14s ease; touch-action: pan-y; cursor: grab; }
+  .bottle { position: relative; width: 100px; aspect-ratio: 264 / 806; border-radius: 16px; transition: transform .14s ease; }
   .bottle canvas { display: block; width: 100%; height: 100%; }
   .bottle .qty { position: absolute; left: 0; right: 0; top: 43%; text-align: center; font-weight: 700; font-size: 11px; line-height: 1; pointer-events: none; }
   .turning, .turning * { cursor: grabbing !important; }
-  .card, .v-stage { -webkit-user-select: none; user-select: none; }
-  .v-stage { height: 320px; display: grid; place-items: center; background: var(--bg); touch-action: pan-y; cursor: grab; }
-  .v-stage canvas { height: 296px; aspect-ratio: 264 / 806; border-radius: 12px; transition: opacity .14s ease; }
-  .v-stage.missing canvas { opacity: .38; }
-  #vdlg .dlg-actions { position: sticky; bottom: 0; padding-top: 12px; background: var(--surface); } /* Save stays in reach under the 3D view */
+  .card { -webkit-user-select: none; user-select: none; }
   /* Copic caps are 3D, drawn by M3. The flat cap underneath is the fallback without WebGL. */
   .cap.solid { aspect-ratio: 132 / 100; background: none !important; box-shadow: none; overflow: visible; }
   .cap.solid::before, .cap.solid > .code, .cap.solid > .name { display: none; }
@@ -113,14 +109,14 @@
   .cap.solid .qty { z-index: 1; bottom: 9%; }
   .cap.lifted canvas, .cap.lifted .qty { visibility: hidden; }
   /* Focus view: no card, just the marker over a darkened, blurred screen with the controls floating under it */
-  #dlg { --bg: rgba(255,255,255,.09); --surface: transparent; --text: #fff; --muted: rgba(255,255,255,.62); --line: rgba(255,255,255,.18); --accent: #fff; --accent-text: #141413; --bad: #ff8379; color-scheme: dark;
+  dialog.focus { --bg: rgba(255,255,255,.09); --surface: transparent; --text: #fff; --muted: rgba(255,255,255,.62); --line: rgba(255,255,255,.18); --accent: #fff; --accent-text: #141413; --bad: #ff8379; color-scheme: dark;
     width: 100%; height: 100dvh; max-width: none; max-height: none; border-radius: 0; background: none; box-shadow: none; overflow: hidden; }
-  #dlg::backdrop { background: none; }
-  #dlg::before { content: ""; position: fixed; inset: 0; background: rgba(10,10,11,.89); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: var(--dim, 1); }
-  #mCanvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100%; pointer-events: none; z-index: 1; }
-  #dlgForm { position: relative; height: 100%; display: flex; flex-direction: column; }
+  dialog.focus::backdrop { background: none; }
+  dialog.focus::before { content: ""; position: fixed; inset: 0; background: rgba(10,10,11,.89); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: var(--dim, 1); }
+  #mCanvas, #vCanvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100%; pointer-events: none; z-index: 1; }
+  #dlgForm, #vForm { position: relative; height: 100%; display: flex; flex-direction: column; }
   .m-stage { flex: 1 1 0; min-height: 150px; margin: 56px 24px 0; touch-action: none; cursor: grab; outline-offset: -4px; -webkit-user-select: none; user-select: none; }
-  .focus-ui, #dlg .dlg-x { opacity: var(--ui, 1); z-index: 2; }
+  .focus-ui, dialog.focus .dlg-x { opacity: var(--ui, 1); z-index: 2; }
   .focus-ui { position: relative; width: min(760px, 100%); margin: 0 auto; padding: 4px 20px max(22px, env(safe-area-inset-bottom)); max-height: 64dvh; overflow-y: auto; overscroll-behavior: contain; }
   .focus-title { text-align: center; margin: 0 0 16px; font-size: 26px; line-height: 1.2; font-weight: 700; }
   .focus-title span { display: block; font-size: 15px; font-weight: 400; color: var(--muted); }
@@ -130,12 +126,12 @@
   .focus-more summary::-webkit-details-marker { display: none; }
   .focus-more summary::after { content: " +"; } .focus-more[open] summary::after { content: " −"; }
   .focus-more .focus-rows { margin-top: 6px; }
-  #dlg .wide { grid-column: 1 / -1; }
-  #dlg select option { background: #222; color: #fff; }
-  #dlg .btn.danger { background: transparent; }
-  #dlg .add-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; }
-  #dlg .add-row input { width: 160px; height: 40px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; }
-  #dlg:not(.adding) .add-row, #dlg.adding #delBtn { display: none; }
+  dialog.focus .wide { grid-column: 1 / -1; }
+  dialog.focus select option { background: #222; color: #fff; }
+  dialog.focus .btn.danger { background: transparent; }
+  dialog.focus .add-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; }
+  dialog.focus .add-row input { width: 160px; height: 40px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; }
+  dialog.focus:not(.adding) .add-row, .focus.adding #delBtn { display: none; }
   @media (max-width: 600px) {
     .m-stage { margin: 52px 6px 0; }
     .focus-ui { padding-left: 16px; padding-right: 16px; }
@@ -144,7 +140,9 @@
     .focus-main .field { display: grid; grid-template-columns: 98px 1fr; align-items: center; }
     .focus-main .field label { margin: 0; font-size: 11px; }
   }
-  @media (max-width: 600px) { .v-stage { height: 268px; } .v-stage canvas { height: 248px; } }
+  /* The bottle sits in the middle of the stage; B3 moves its canvas from the grid to here */
+  #vCanvas { width: auto; height: auto; }
+  .bottle.lifted canvas, .bottle.lifted .qty { visibility: hidden; }
   .bottle.missing { opacity: .38; outline: 2px dashed var(--muted); outline-offset: 3px; }
   .card:hover .bottle, .card:focus-visible .bottle { transform: translateY(-3px) scale(1.03); }
   #vallejoGrid .grid { row-gap: 20px; }
@@ -291,7 +289,7 @@
   </section>
 
   <section id="vallejoView" hidden>
-    <p class="note" style="margin-top:0">Vallejo paints and mediums. A red ring is Game Color and a white ring is Model Color or a medium. Metallics have a sheen. Drag a bottle sideways to spin it, or tap one to mark it low, empty or missing.</p>
+    <p class="note" style="margin-top:0">Vallejo paints and mediums. A red ring is Game Color and a white ring is Model Color or a medium. Metallics have a sheen. Tap one to bring it up and mark it low, empty or missing.</p>
     <div id="vallejoGrid"></div>
   </section>
 
@@ -300,7 +298,7 @@
   </section>
 </div>
 
-<dialog id="dlg">
+<dialog id="dlg" class="focus">
   <canvas id="mCanvas"></canvas>
   <form method="dialog" id="dlgForm">
     <button type="button" class="dlg-x" id="closeX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -346,24 +344,24 @@
   </form>
 </dialog>
 
-<dialog id="vdlg">
+<dialog id="vdlg" class="focus">
+  <canvas id="vCanvas"></canvas>
   <form method="dialog" id="vForm">
-    <div class="dlg-swatch" id="vSwatch"><b id="vTitle"></b>
-      <button type="button" class="dlg-x" id="vCloseX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="v-stage" id="vStage" tabindex="0" role="img"><canvas id="vCanvas"></canvas></div>
-    <div class="dlg-body">
-      <div class="field"><label>Bottles</label>
-        <div class="stepper"><button type="button" id="vMinus" aria-label="One fewer">−</button><span id="vQty">1</span><button type="button" id="vPlus" aria-label="One more">+</button></div></div>
-      <div class="field"><label>In collection</label><div class="seg" data-field="vown"></div></div>
-      <div class="field"><label>Paint</label><div class="seg" data-field="vink"></div></div>
-      <div class="field"><label>Notes</label><textarea id="vNotes" placeholder="Optional"></textarea></div>
-    </div>
-    <div class="dlg-actions">
-      <span></span>
-      <div style="display:flex;gap:8px">
-        <button type="button" class="btn" id="vCancel">Cancel</button>
-        <button type="submit" class="btn primary">Save</button>
+    <button type="button" class="dlg-x" id="vCloseX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="m-stage" id="vStage" tabindex="0" role="img"></div>
+    <div class="focus-ui" id="vUi">
+      <h2 class="focus-title" id="vTitle"></h2>
+      <div class="focus-rows focus-main">
+        <div class="field"><label>Paint</label><div class="seg" data-field="vink"></div></div>
+        <div class="field"><label>In collection</label><div class="seg" data-field="vown"></div></div>
       </div>
+      <details class="focus-more" id="vMore"><summary>More</summary>
+        <div class="focus-rows">
+          <div class="field"><label>Bottles</label>
+            <div class="stepper"><button type="button" id="vMinus" aria-label="One fewer">−</button><span id="vQty">1</span><button type="button" id="vPlus" aria-label="One more">+</button></div></div>
+          <div class="field wide"><label>Notes</label><textarea id="vNotes" placeholder="Optional"></textarea></div>
+        </div>
+      </details>
     </div>
   </form>
 </dialog>
@@ -956,14 +954,14 @@ const B3 = (() => {
     ctx.clearRect(0, 0, w, h); ctx.drawImage(glc, 0, glc.height - h, w, h, 0, 0, w, h);
   }
 
-  /* Turning: drag spins a bottle, it coasts a little, and bottles in the grid come back to face front so the names stay readable. */
+  /* Turning, shared with M3: a drag spins it and it coasts a little. Anything with home set swings back to face front. */
   const calm = matchMedia("(prefers-reduced-motion: reduce)"), moving = new Set();
   let frame = 0, last = 0;
   function tick(now) {
     const dt = Math.min(.04, (now - last) / 1000 || .016); last = now;
     moving.forEach(b => {
       const busy = b.step ? b.step(dt) : false;
-      if (!b.held) {
+      if (!b.held && !b.posed) {
         if (b.home) { // spring back to the nearest front-facing turn
           const target = Math.round((b.yaw + b.vel * .25) / SPAN) * SPAN;
           b.vel += ((target - b.yaw) * 26 - b.vel * 8) * dt; b.pitch *= Math.exp(-7 * dt);
@@ -977,7 +975,7 @@ const B3 = (() => {
   }
   const wake = b => { moving.add(b); if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
 
-  // Sideways drags turn the bottle; up-and-down swipes still scroll the page. With a mouse, up and down tilts it.
+  // Sideways turns it, up and down tilts it. A limit keeps the front in view.
   function drag(el, find) {
     let b = null, x0, y0, xp, yp, tp, turned = false, width = 100;
     el.addEventListener("pointerdown", e => { turned = false; if (e.button || !(b = find(e))) return; x0 = xp = e.clientX; y0 = yp = e.clientY; tp = e.timeStamp; width = b.wide ? b.canvas.clientWidth / b.wide : b.canvas.clientWidth || 100; });
@@ -986,12 +984,13 @@ const B3 = (() => {
       if (!b.held) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; b.held = turned = true; b.vel = 0; try { el.setPointerCapture(e.pointerId); } catch {} document.documentElement.classList.add("turning"); }
       const dx = (e.clientX - xp) / width * 2.4, dt = Math.max(.004, (e.timeStamp - tp) / 1000);
       b.yaw += dx; b.vel = b.vel * .6 + Math.max(-14, Math.min(14, dx / dt)) * .4;
-      if (b.free || e.pointerType === "mouse") b.pitch = Math.max(-.55, Math.min(.65, b.pitch + (e.clientY - yp) / width * 1.2));
+      if (b.limit) b.yaw = Math.max(-b.limit, Math.min(b.limit, b.yaw));
+      b.pitch = Math.max(-.55, Math.min(.65, b.pitch + (e.clientY - yp) / width * 1.2));
       xp = e.clientX; yp = e.clientY; tp = e.timeStamp; wake(b);
     });
     const end = e => { if (b && b.held) { b.held = false; if (e.timeStamp - tp > 80) b.vel = 0; if (calm.matches) { b.vel = 0; if (b.home) b.yaw = b.pitch = 0; } wake(b); } b = null; document.documentElement.classList.remove("turning"); };
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
-    // The click that ends a drag shouldn't open the paint
+    // The click that ends a drag shouldn't count as a tap
     el.addEventListener("click", e => { if (turned) { e.stopPropagation(); e.preventDefault(); turned = false; } }, true);
   }
 
@@ -1005,26 +1004,49 @@ const B3 = (() => {
       let b = items.get(v.id);
       if (!b) { const canvas = document.createElement("canvas"); canvas.width = 200; canvas.height = Math.round(200 * H / W); items.set(v.id, b = { id: v.id, canvas, yaw: 0, pitch: 0, vel: 0, home: true }); }
       b.v = v; if (b.sig !== sig) { b.sig = sig; b.drawn = false; if (b.near) draw(b); }
-      slot.append(b.canvas); seen.observe(slot);
+      slot.append(b.canvas); seen.observe(slot); if (big && big.id === v.id) slot.classList.add("lifted");
     });
   }
 
-  /* Dialog: one large bottle that stays where you leave it, and shows the paint level as you change it. */
+  /* Focus: like M3, the tapped bottle lifts out of the grid over the darkened screen, and flies back when it's closed.
+     It always shows the front of its label: a drag only swings it a little, and it settles facing front again. */
   let big = null;
-  function show(canvas, v) {
-    const h = canvas.clientHeight || 300, k = Math.min(3, Math.max(2, devicePixelRatio || 1));
-    canvas.height = Math.round(h * k); canvas.width = Math.round(h * k * W / H);
-    big = { canvas, v: { ...v }, yaw: calm.matches ? 0 : -3.6, pitch: 0, vel: 0, home: true };
-    draw(big); if (!calm.matches) { big.vel = 6; wake(big); }
+  const canvas = document.getElementById("vCanvas"), stage = document.getElementById("vStage"), host = document.getElementById("vdlg");
+  const slotOf = () => document.querySelector(`[data-b3="${CSS.escape(big.id)}"]`), ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, clamp = (v, a, z) => Math.max(a, Math.min(z, v));
+  const lift = on => { document.querySelectorAll(".bottle.lifted").forEach(x => x.classList.remove("lifted")); const el = on && big && slotOf(); if (el) el.classList.add("lifted"); };
+  function place() {
+    const to = stage.getBoundingClientRect(), el = slotOf(), c = el && el.getBoundingClientRect(), h = Math.min(to.height, to.width * H / W), w = h * W / H, k = ease(big.k);
+    const from = c && c.width ? c : { left: to.left + to.width / 2 - w * .1, top: to.top + h * .4, width: w * .2, height: h * .2 }, mix = (a, z) => a + (z - a) * k;
+    const px = Math.round(h * Math.min(3, Math.max(2, devicePixelRatio || 1))); if (Math.abs(canvas.height - px) > 1) { canvas.height = px; canvas.width = Math.round(px * W / H); }
+    Object.assign(canvas.style, { left: mix(from.left, to.left + (to.width - w) / 2) + "px", top: mix(from.top, to.top + (to.height - h) / 2) + "px", width: mix(from.width, w) + "px", height: mix(from.height, h) + "px", opacity: big.v.own === "missing" ? .38 : 1 });
+    host.style.setProperty("--dim", clamp(big.k * 1.6, 0, 1)); host.style.setProperty("--ui", clamp(big.k * 3 - 2, 0, 1));
+    if (big.posed) { const s = Math.sin(Math.PI * k); big.yaw = big.was.yaw * k - (big.state === "in" ? .7 : 0) * s; big.pitch = big.was.pitch * k + .3 * s; } // a little sway on the way
+    draw(big);
   }
-  const update = o => { if (big) { Object.assign(big.v, o); draw(big); } };
-  const hide = () => { if (big) moving.delete(big); big = null; };
-  const turn = (dx, dy) => { if (!big) return; big.home = false; big.yaw += dx; big.pitch = Math.max(-.55, Math.min(.65, big.pitch + dy)); draw(big); };
+  function step(dt) {
+    if (big.state === "in") { big.k = big.held ? 1 : Math.min(1, big.k + dt / .95); if (big.k === 1) { place(); big.state = "on"; big.posed = false; } return true; }
+    if (big.state === "out") { big.k = Math.max(0, big.k - dt / .55); if (big.k) return true; const done = big.done; hide(); done(); }
+    return false;
+  }
+  function show(v) {
+    const on = calm.matches;
+    big = { id: v.id, canvas, v: { ...v }, yaw: 0, pitch: 0, vel: 0, home: true, limit: .75, k: on ? 1 : 0, state: on ? "on" : "in", posed: !on, was: { yaw: 0, pitch: 0 }, step, draw: () => big && place() };
+    lift(true); place(); if (!on) wake(big);
+  }
+  const update = o => { if (big) { Object.assign(big.v, o); place(); } };
+  const hide = () => { if (big) moving.delete(big); big = null; lift(false); };
+  function leave(done) {
+    if (!big || calm.matches) { hide(); done(); return; }
+    if (big.state === "out") return;
+    Object.assign(big, { was: { yaw: big.yaw, pitch: big.pitch }, vel: 0, held: false, state: "out", posed: true, done }); wake(big);
+  }
+  const turn = (dx, dy) => { if (!big || big.state !== "on") return; big.yaw = clamp(big.yaw + dx, -big.limit, big.limit); big.pitch = clamp(big.pitch + dy, -.55, .65); place(); };
+  new ResizeObserver(() => { if (big) place(); }).observe(stage);
 
   setup();
   Promise.all(Object.entries(LABEL_SRC).map(([k, src]) => { const im = art[k] = new Image(); im.src = src; return im.decode(); }))
-    .then(() => { ready = true; items.forEach(b => { if (b.near) draw(b); }); if (big) draw(big); });
-  return { sync, drag, wake, calm, stop: b => moving.delete(b), show, update, hide, turn, items, get big() { return big; }, get webgl() { return !!gl; } };
+    .then(() => { ready = true; items.forEach(b => { if (b.near) draw(b); }); if (big) place(); });
+  return { sync, drag, wake, calm, stop: b => moving.delete(b), show, update, hide, leave, turn, items, get big() { return big; }, get webgl() { return !!gl; } };
 })();
 function vallejoCard(v) {
   const miss = v.own === "missing", state = miss ? " (missing)" : v.ink === "low" ? " (low)" : v.ink === "dry" ? " (empty)" : "";
@@ -1364,7 +1386,7 @@ const M3 = (() => {
     host.style.setProperty("--dim", 1); host.style.setProperty("--ui", 1);
     if (!live() || !m.code) { if (live()) { size(); clear(); } return; }
     const calm = B3.calm.matches; size();
-    b = { canvas, id, m: { ...m }, yaw: calm ? REST[0] : START[0], tilt: calm ? REST[1] : START[1], pitch: 0, vel: 0, home: false, k: calm ? 1 : 0, state: calm ? "on" : "in", open: 0, want: 0, step, draw: frame, free: true, get wide() { return innerWidth / 260; } };
+    b = { canvas, id, m: { ...m }, yaw: calm ? REST[0] : START[0], tilt: calm ? REST[1] : START[1], pitch: 0, vel: 0, home: false, k: calm ? 1 : 0, state: calm ? "on" : "in", open: 0, want: 0, step, draw: frame, get wide() { return innerWidth / 260; } };
     label(); build(b.m); paintBody(b.m); paintHead(b.m, 6); lift(true); frame();
     uncap(m.brush !== "ok" || m.chisel !== "chisel"); // a nib problem is worth showing straight away
   }
@@ -1397,7 +1419,7 @@ function buildSegs() {
     seg.innerHTML = OPTIONS[f].map(([v, l]) => `<button type="button" data-v="${v}" class="${segState[f] === v ? "on" : ""}">${l}</button>`).join("");
     seg.onclick = e => { const b = e.target.closest("button"); if (!b) return; segState[f] = b.dataset.v; buildSegs();
       if (f in { own: 1, ink: 1, brush: 1, chisel: 1 }) { M3.update({ own: segState.own, ink: segState.ink, brush: segState.brush, chisel: segState.chisel }); keep(); }
-      if (f === "vink" || f === "vown") { B3.update({ ink: segState.vink, own: segState.vown }); document.getElementById("vStage").classList.toggle("missing", segState.vown === "missing"); } };
+      if (f === "vink" || f === "vown") { B3.update({ ink: segState.vink, own: segState.vown }); vKeep(); } };
   });
 }
 let dlgHex = "#cccccc"; // color is fixed per Copic code, not editable
@@ -1490,40 +1512,40 @@ document.getElementById("aForm").onsubmit = e => {
   saveAcrea(); adlg.close(); render(); toast(`Saved ${a.name}`);
 };
 
-/* ---------- Vallejo dialog ---------- */
-const vdlg = document.getElementById("vdlg");
+/* ---------- Vallejo focus view ---------- */
+const vdlg = document.getElementById("vdlg"), vStage = document.getElementById("vStage");
 let vEditing = null;
 document.getElementById("vallejoGrid").onclick = e => {
   const c = e.target.closest(".card"); if (!c) return;
   const v = vallejo.find(x => x.id === c.dataset.id); vEditing = v.id;
-  const sw = document.getElementById("vSwatch");
-  sw.style.background = v.hex; sw.style.color = readable(v.hex);
-  document.getElementById("vTitle").textContent = `${v.code} ${v.name}`;
+  document.getElementById("vTitle").innerHTML = `${esc(v.code)}<span>${esc(v.name)}</span>`;
   document.getElementById("vNotes").value = v.notes || "";
+  document.getElementById("vMore").open = !!v.notes;
   document.getElementById("vQty").textContent = v.qty;
   Object.assign(segState, { vown: v.own, vink: v.ink });
-  buildSegs(); vdlg.showModal(); vdlg.scrollTop = 0;
-  const stage = document.getElementById("vStage");
-  stage.setAttribute("aria-label", `3D bottle of ${v.name}. Drag it or use the arrow keys to turn it.`); stage.classList.toggle("missing", v.own === "missing");
-  B3.show(document.getElementById("vCanvas"), v);
+  vStage.setAttribute("aria-label", `3D bottle of ${v.name}. Drag it or use the arrow keys to turn it.`);
+  buildSegs(); vdlg.showModal(); document.getElementById("vUi").scrollTop = 0; vStage.focus({ preventScroll: true });
+  B3.show(v);
 };
-vdlg.addEventListener("close", B3.hide);
-B3.drag(document.getElementById("vallejoGrid"), e => { const s = e.target.closest(".card"); return s && B3.items.get(s.dataset.id); });
-B3.drag(document.getElementById("vStage"), () => { if (B3.big) B3.big.home = false; return B3.big; }); // the large one stays where you leave it
-document.getElementById("vStage").onkeydown = e => { const d = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key]; if (d) { e.preventDefault(); B3.turn(...d); } };
-document.getElementById("vMinus").onclick = () => { const s = document.getElementById("vQty"); s.textContent = Math.max(1, +s.textContent - 1); };
-document.getElementById("vPlus").onclick = () => { const s = document.getElementById("vQty"); s.textContent = +s.textContent + 1; };
-document.getElementById("vCancel").onclick = () => vdlg.close();
-document.getElementById("vCloseX").onclick = () => vdlg.close();
-let vDownOnBackdrop = false;
-vdlg.addEventListener("pointerdown", e => { vDownOnBackdrop = e.target === vdlg; });
-vdlg.addEventListener("click", e => { if (e.target === vdlg && vDownOnBackdrop) vdlg.close(); vDownOnBackdrop = false; });
-document.getElementById("vForm").onsubmit = e => {
-  e.preventDefault();
+// Like the markers, every change is kept as it's made
+function vKeep() {
   const v = vallejo.find(x => x.id === vEditing); if (!v) return;
-  Object.assign(v, { qty: +document.getElementById("vQty").textContent, own: segState.vown, ink: segState.vink, notes: document.getElementById("vNotes").value.trim() });
-  saveVallejo(); vdlg.close(); render(); toast(`Saved ${v.name}`);
-};
+  const next = { qty: +document.getElementById("vQty").textContent, own: segState.vown, ink: segState.vink, notes: document.getElementById("vNotes").value.trim() };
+  if (Object.keys(next).every(k => (v[k] ?? "") === next[k])) return;
+  Object.assign(v, next); saveVallejo(); render();
+}
+function vDismiss() { vKeep(); B3.leave(() => vdlg.close()); }
+B3.drag(vStage, () => B3.big);
+vStage.onclick = e => { const r = document.getElementById("vCanvas").getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) vDismiss(); }; // tapping the dark area closes it
+vStage.onkeydown = e => { const d = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key]; if (d) { e.preventDefault(); B3.turn(...d); } };
+vdlg.addEventListener("close", B3.hide);
+vdlg.addEventListener("cancel", e => { e.preventDefault(); vDismiss(); }); // Escape
+vdlg.addEventListener("wheel", e => { if (!e.target.closest(".focus-ui")) e.preventDefault(); }, { passive: false });
+document.getElementById("vNotes").addEventListener("change", vKeep);
+document.getElementById("vMinus").onclick = () => { const s = document.getElementById("vQty"); s.textContent = Math.max(1, +s.textContent - 1); vKeep(); };
+document.getElementById("vPlus").onclick = () => { const s = document.getElementById("vQty"); s.textContent = +s.textContent + 1; vKeep(); };
+document.getElementById("vCloseX").onclick = vDismiss;
+document.getElementById("vForm").onsubmit = e => e.preventDefault();
 
 /* ---------- Events ---------- */
 document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
