@@ -58,8 +58,7 @@
   .chips button { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
   .chips button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .chips .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
-  footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
-  footer .note { flex: 1 1 220px; margin: 0; }
+
 
   /* Sticky bar: tabs + search/filters stay on screen while the grid scrolls */
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
@@ -297,10 +296,10 @@
   </div>
 
   <section id="drawerView">
-    <canvas id="dCanvas" tabindex="0" role="img" aria-label="3D drawer holding every marker and paint. Use the arrow keys to look around, plus and minus to zoom, and Escape to put a rack back. Pick a collection, then List, to see it as a list."></canvas>
+    <canvas id="dCanvas" tabindex="0" role="img" aria-label="3D drawer holding every marker and paint. Use the arrow keys to look around, plus and minus to zoom, and Escape to put a rack back."></canvas>
     <div class="d-bar">
       <div class="d-zoom" role="group" aria-label="Zoom"><button class="icon-btn" id="dOut" aria-label="Zoom out" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button class="icon-btn" id="dIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
-      <button class="btn" id="dList" hidden>List</button>
+      <button class="btn" id="dAdd" hidden>+ Add marker</button>
       <span class="note" id="dNote" role="status"></span>
     </div>
   </section>
@@ -308,7 +307,6 @@
   <section id="markersView" hidden>
     <div class="toolbar">
       <button class="btn primary" id="addBtn">+ Add marker</button>
-      <button class="btn to-3d" data-tab="markers">3D view</button>
       <div class="chips" id="chips"></div>
     </div>
     <div class="legend">
@@ -320,13 +318,11 @@
   </section>
 
   <section id="acreaView" hidden>
-    <div class="toolbar"><button class="btn to-3d" data-tab="acrea">3D view</button></div>
     <p class="note" style="margin-top:0">Copic acrea paint markers, all 48 colors from copic.jp. Metallics have a sheen. Tap one to bring it up and mark it missing, drying or dry.</p>
     <div id="acreaGrid"></div>
   </section>
 
   <section id="vallejoView" hidden>
-    <div class="toolbar"><button class="btn to-3d" data-tab="vallejo">3D view</button></div>
     <p class="note" style="margin-top:0">Vallejo paints and mediums. A red ring is Game Color and a white ring is Model Color or a medium. Metallics have a sheen. Drag a bottle to spin it, or tap it to bring it up and mark it low, empty or missing.</p>
     <div id="vallejoGrid"></div>
   </section>
@@ -334,13 +330,6 @@
   <section id="shopView" hidden>
     <div id="shop"></div>
   </section>
-
-  <footer>
-    <p class="note">Export saves every collection to one file.</p>
-    <button class="btn" id="exportBtn">Export</button>
-    <button class="btn" id="importBtn">Import</button>
-    <input type="file" id="importFile" accept="application/json" hidden>
-  </footer>
 </div>
 
 <dialog id="dlg" class="focus">
@@ -1891,7 +1880,7 @@ const D3 = (() => {
   function note() {
     if (!view.hidden) { const tab = alone() === "sketch" ? "markers" : alone();
       document.querySelectorAll("#stats .stat").forEach(b => b.classList.toggle("active", b.dataset.tab === tab)); document.querySelectorAll("#topbar .tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-      document.getElementById("dList").hidden = !tab; }
+      document.getElementById("dAdd").hidden = tab !== "markers"; }
     const q = word(filter.q), only = alone(), over = Object.entries(left).reduce((n, [k, v]) => n + (!only || only === k ? v : 0), 0), all = items.filter(t => t.hit), found = all.filter(t => !only || t.k === only).length, rest = all.length - found;
     document.getElementById("dNote").textContent = q ? `${found} match${found === 1 ? "" : "es"}${rest ? `, ${rest} more in the whole drawer` : ""}` : over ? `${over} more won't fit in this drawer` : only ? `${matchMedia("(hover: hover)").matches ? "Click" : "Tap"} outside the rack to put it back` : "";
   }
@@ -2085,10 +2074,8 @@ document.getElementById("search").oninput = e => { filter.q = e.target.value; re
 document.getElementById("familyFilter").onchange = e => { filter.family = e.target.value; render(); };
 document.getElementById("setFilter").onchange = e => { filter.set = e.target.value; render(); };
 document.getElementById("rangeFilter").onchange = e => { filter.range = e.target.value; render(); };
-document.getElementById("addBtn").onclick = () => openDialog(null);
+document.getElementById("addBtn").onclick = document.getElementById("dAdd").onclick = () => openDialog(null);
 document.querySelectorAll("#topbar .tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-document.querySelectorAll(".to-3d").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-document.getElementById("dList").onclick = () => showTab(D3.alone === "sketch" ? "markers" : D3.alone, true);
 // The whole drawer is home and has no tab: the title, the empty page around things, or Escape all go back to it
 const home = () => { if (D3.webgl && (currentTab !== "drawer" || D3.alone)) showTab("drawer"); };
 document.getElementById("home").onclick = () => { home(); scrollTo(0, 0); };
@@ -2104,9 +2091,9 @@ const setHint = () => document.getElementById("search").placeholder = document.g
   : document.getElementById("topbar").classList.contains("vallejo") ? (narrow.matches ? "Search Vallejo" : "Search Vallejo code or name (e.g. 72.021, brown)")
   : narrow.matches ? "Search Sketch" : "Search Sketch code or name (e.g. N4, blue)";
 narrow.addEventListener("change", () => { setHint(); render(); }); setHint();
-// Sketch, Acrea and Vallejo open that collection's rack in the 3D drawer. With list, or without WebGL, they open its list.
-function showTab(t, list = false) {
-  const kind = D3.webgl && !list && KIND_OF[t], here = currentTab === "drawer" && D3.begun; if (kind) t = "drawer";
+// Sketch, Acrea and Vallejo open that collection's rack in the 3D drawer. Without WebGL they open a plain grid of it.
+function showTab(t) {
+  const kind = D3.webgl && KIND_OF[t], here = currentTab === "drawer" && D3.begun; if (kind) t = "drawer";
   currentTab = t;
   document.querySelectorAll(".stat").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
   document.querySelectorAll("#topbar .tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
@@ -2123,22 +2110,6 @@ function showTab(t, list = false) {
   if (here) D3.look(kind || "all"); else D3.open(kind || "all");
   const hid = document.getElementById("topbar").getBoundingClientRect().bottom - document.getElementById("dCanvas").getBoundingClientRect().top; if (hid > 0) scrollBy(0, -hid); // not left behind the sticky bar
 }
-document.getElementById("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: "art-studio", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = `art-studio-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
-};
-document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
-document.getElementById("importFile").onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { const d = JSON.parse(await f.text()); const list = Array.isArray(d) ? d : d.markers;
-    if (!Array.isArray(list)) throw 0; markers = list; save();
-    if (Array.isArray(d.acrea)) { acrea = d.acrea; saveAcrea(); }
-    if (Array.isArray(d.vallejo)) { vallejo = mergeVallejo(d.vallejo); saveVallejo(); }
-    render(); toast(`Imported ${list.length} Sketch` + (Array.isArray(d.acrea) ? ` and ${d.acrea.length} acrea` : "") + (Array.isArray(d.vallejo) ? ` and ${d.vallejo.length} Vallejo` : ""));
-  } catch (err) { toast("That file isn't an Art Studio export"); }
-  e.target.value = "";
-};
 
 /* ---------- Cloud sync (Supabase, same project and account as Ray's rss-reader) ----------
    One row per user in public.copic_inventory { markers, acrea, vallejo }. RLS limits it to the signed-in user.
@@ -2253,7 +2224,7 @@ function toast(msg) { const t = document.getElementById("toast"); t.textContent 
 [["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
   .forEach(([id, k]) => document.getElementById(id).innerHTML = ICONS[k]);
 render();
-if (D3.webgl) showTab("drawer"); else { document.querySelectorAll(".to-3d").forEach(b => b.remove()); document.getElementById("home").disabled = true; showTab("markers"); }
+if (D3.webgl) showTab("drawer"); else { document.getElementById("home").disabled = true; showTab("markers"); }
 pull();
 </script>
 </body>

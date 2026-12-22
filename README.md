@@ -5,17 +5,16 @@ My art inventory: a small web app that tracks the markers and paints I own, whic
 **Live:** https://raysantos.github.io/copic-inventory/
 
 ## Features
-- Three collections: Copic Sketch markers, Copic acrea paint markers and Vallejo paints, each shown as a drawer with a strip of its colors
+- Three collections: Copic Sketch markers, Copic acrea paint markers and Vallejo paints, all in one 3D drawer; pick one to lift its rack out
 - Mark each Sketch marker's ink as good, low or dry, its brush nib as good, frayed or busted, and its other end as chisel, worn chisel or fine nib
 - Mark acrea markers and Vallejo bottles as low, empty or missing
 - Track quantity, marker type (Sketch, Ciao or Classic) and notes
 - A shopping list covers every collection and totals the Various Ink refills and Super Brush nib 3-packs I need, with Jerry's Artarama links
-- Search, family filter and quick filters
-- Export and import as JSON
+- Search across the whole drawer
 - Light and dark mode
 
 ## Data
-The inventory is saved in the browser's localStorage, and syncs between devices when signed in with the cloud button. Export and Import move everything as one JSON file.
+The inventory is saved in the browser's localStorage, and syncs between devices when signed in with the cloud button.
 
 Swatch colors are close approximations of the real colors, not official values.
 
