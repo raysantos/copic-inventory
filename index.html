@@ -32,6 +32,7 @@
   .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
 
   header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .home { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
   header h1 { font-family: Syne, "Avenir Next", Futura, sans-serif; font-weight: 700; font-size: clamp(23px, 6.4vw, 32px); letter-spacing: -.02em; line-height: 1.1; margin: 0; flex: 1; }
   header h1 small { display: block; margin-top: 3px; line-height: 1.35; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
   .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
@@ -273,7 +274,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Swatch Drawer<small id="subtitle"></small></h1>
+    <h1><button class="home" id="home" title="Back to the drawer">Swatch Drawer</button><small id="subtitle"></small></h1>
     <button class="icon-btn off" id="syncBtn" aria-label="Sync"></button>
     <button class="icon-btn" id="themeBtn" aria-label="Toggle light and dark mode"></button>
   </header>
@@ -282,7 +283,6 @@
 
   <div class="topbar" id="topbar">
     <div class="tabs" role="tablist">
-      <button class="on" data-tab="drawer">Drawer</button>
       <button data-tab="markers">Sketch</button>
       <button data-tab="acrea">Acrea</button>
       <button data-tab="vallejo">Vallejo</button>
@@ -297,10 +297,10 @@
   </div>
 
   <section id="drawerView">
-    <canvas id="dCanvas" tabindex="0" role="img" aria-label="3D drawer holding every marker and paint. Use the arrow keys to look around, and plus and minus to zoom. The other tabs list everything."></canvas>
+    <canvas id="dCanvas" tabindex="0" role="img" aria-label="3D drawer holding every marker and paint. Use the arrow keys to look around, plus and minus to zoom, and Escape to put a rack back. Pick a collection, then List, to see it as a list."></canvas>
     <div class="d-bar">
-      <div class="tabs" id="dViews" role="group" aria-label="Look at"><button class="on" data-view="all">Whole drawer</button><button data-view="sketch">Sketch</button><button data-view="acrea">Acrea</button><button data-view="vallejo">Vallejo</button></div>
       <div class="d-zoom" role="group" aria-label="Zoom"><button class="icon-btn" id="dOut" aria-label="Zoom out" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button class="icon-btn" id="dIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
+      <button class="btn" id="dList" hidden>List</button>
       <span class="note" id="dNote" role="status"></span>
     </div>
   </section>
@@ -308,6 +308,7 @@
   <section id="markersView" hidden>
     <div class="toolbar">
       <button class="btn primary" id="addBtn">+ Add marker</button>
+      <button class="btn to-3d" data-tab="markers">3D view</button>
       <div class="chips" id="chips"></div>
     </div>
     <div class="legend">
@@ -319,11 +320,13 @@
   </section>
 
   <section id="acreaView" hidden>
+    <div class="toolbar"><button class="btn to-3d" data-tab="acrea">3D view</button></div>
     <p class="note" style="margin-top:0">Copic acrea paint markers, all 48 colors from copic.jp. Metallics have a sheen. Tap one to bring it up and mark it missing, drying or dry.</p>
     <div id="acreaGrid"></div>
   </section>
 
   <section id="vallejoView" hidden>
+    <div class="toolbar"><button class="btn to-3d" data-tab="vallejo">3D view</button></div>
     <p class="note" style="margin-top:0">Vallejo paints and mediums. A red ring is Game Color and a white ring is Model Color or a medium. Metallics have a sheen. Drag a bottle to spin it, or tap it to bring it up and mark it low, empty or missing.</p>
     <div id="vallejoGrid"></div>
   </section>
@@ -710,7 +713,7 @@ const money = n => "$" + n.toFixed(2);
 const jerrys = q => "https://www.jerrysartarama.com/catalogsearch/result/?q=" + encodeURIComponent(q);
 
 /* ---------- Render ---------- */
-let currentTab = "drawer";
+let currentTab = "drawer"; const KIND_OF = { markers: "sketch", acrea: "acrea", vallejo: "vallejo" }; // a tab and its name in the drawer
 function render() {
   // One drawer per collection, plus what needs buying. A new collection only needs a row here (and its own tab).
   const swatches = list => [...list].sort((a, b) => { const x = wheelKey(a), y = wheelKey(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }).map(o => o.hex);
@@ -1886,9 +1889,11 @@ const D3 = (() => {
     M.search = !!q; fill(); if (q && !calm.matches) { M.rise = 0; run(); } else { M.rise = 1; draw(); }
   }
   function note() {
-    if (!view.hidden) document.querySelectorAll("#stats .stat").forEach(b => b.classList.toggle("active", b.dataset.tab === { sketch: "markers", acrea: "acrea", vallejo: "vallejo" }[alone()]));
+    if (!view.hidden) { const tab = alone() === "sketch" ? "markers" : alone();
+      document.querySelectorAll("#stats .stat").forEach(b => b.classList.toggle("active", b.dataset.tab === tab)); document.querySelectorAll("#topbar .tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+      document.getElementById("dList").hidden = !tab; }
     const q = word(filter.q), only = alone(), over = Object.entries(left).reduce((n, [k, v]) => n + (!only || only === k ? v : 0), 0), all = items.filter(t => t.hit), found = all.filter(t => !only || t.k === only).length, rest = all.length - found;
-    document.getElementById("dNote").textContent = q ? `${found} match${found === 1 ? "" : "es"}${rest ? `, ${rest} more in the whole drawer` : ""}` : over ? `${over} more won't fit in this drawer` : "";
+    document.getElementById("dNote").textContent = q ? `${found} match${found === 1 ? "" : "es"}${rest ? `, ${rest} more in the whole drawer` : ""}` : over ? `${over} more won't fit in this drawer` : only ? `${matchMedia("(hover: hover)").matches ? "Click" : "Tap"} outside the rack to put it back` : "";
   }
   function fill() {
     const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), LOW = { sketch: [0, -3.2], acrea: [0, -2.9], vallejo: [19, 5.5] };
@@ -1985,7 +1990,13 @@ const D3 = (() => {
     draw(); frame = active() && (M.t < 1 || cam.k < 1 || M.rise < 1 || far || moving) ? requestAnimationFrame(tick) : 0;
   }
   const run = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
-  function open() { if (!active()) return; M.t = M.open = calm.matches ? 1 : 0; sync(); run(); }
+  // Coming to the drawer from another tab: the whole drawer slides open, or it's already open and one rack lifts out
+  let begun = false;
+  function open(v) {
+    if (!active()) return; begun = true;
+    if (v === "all" || cam.to !== v) { Object.assign(cam, { from: null, to: "all", k: 1, turn: null }); Object.assign(shows, { all: 1, sketch: 1, acrea: 1, vallejo: 1 }); Object.assign(up, { sketch: 0, acrea: 0, vallejo: 0 }); M.yaw = M.pitch = 0; }
+    M.t = M.open = calm.matches || v !== "all" ? 1 : 0; sync(); look(v); run();
+  }
   /* Zoom: k is how much bigger, x and y slide the picture (in half canvases). It never slides past the picture's edge. */
   function zoomTo(k, x, y, now) {
     k = clamp(k, 1, MOST); Object.assign(goal, { k, x: clamp(x, 1 - k, k - 1), y: clamp(y, 1 - k, k - 1) }); if (now) Object.assign(zoom, goal);
@@ -1999,7 +2010,6 @@ const D3 = (() => {
   const zoomMid = f => zoomBy(f, canvas.clientWidth / 2, canvas.clientHeight / 2);
   function look(v) {
     zoomTo(1, 0, 0);
-    document.querySelectorAll("#dViews button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
     if (v === cam.to) return; cam.from = cam.to; cam.to = v; cam.k = calm.matches ? 1 : 0;
     if (calm.matches) { cam.turn = null; M.yaw = M.pitch = 0; } else cam.turn = [M.yaw, M.pitch]; // swings back to face front on the way
     note(); if (active()) run();
@@ -2012,6 +2022,12 @@ const D3 = (() => {
     for (const t of items) { if (alone() && t.k !== alone()) continue; const [u, v, s] = project(middle(t)), [w, h] = t.k === "vallejo" ? [14, 23] : [11.5, 10.7], q = Math.max(Math.abs(u - x) / w, Math.abs(v - y) / h) / s; if (q < near) { near = q; best = t; } }
     return best;
   }
+  // Is this point of the canvas clear of the lifted rack? Tests the outline of the box it fills.
+  function outside(x, y) {
+    const k = alone(); if (!k) return false; const [x0, y0, x1, y1] = RACKS[k], z = LIFT * ease(up[k]), pts = [x0, x1].flatMap(a => [y0, y1].flatMap(b => [0, k === "vallejo" ? 140 : 150].map(c => project([a, b, z + c])))).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), half = list => { const h = []; for (const q of list) { while (h.length > 1 && side(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); } return h.slice(0, -1); };
+    const hull = [...half(pts), ...half([...pts].reverse())]; return hull.some((a, i) => side(a, hull[(i + 1) % hull.length], [x, y]) < 0);
+  }
   const turned = () => { cam.turn = null; return alone() ? 1.3 : .6; }; // a rack on its own turns further
   const fingers = new Map(); let grab = null, dragged = false, pinch = null, scrolled = 0;
   const hold = e => { grab = { x: e.x, y: e.y, yaw: M.yaw, pitch: M.pitch, zx: goal.x, zy: goal.y }; };
@@ -2021,7 +2037,7 @@ const D3 = (() => {
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { pinch = spread(); dragged = true; for (const id of fingers.keys()) try { canvas.setPointerCapture(id); } catch {} } else hold({ x: e.clientX, y: e.clientY });
   });
   canvas.addEventListener("pointermove", e => {
-    if (!fingers.has(e.pointerId)) { if (!fingers.size && e.pointerType === "mouse" && C) { const t = pick(e.offsetX, e.offsetY); canvas.style.cursor = t ? "pointer" : "grab"; canvas.title = t ? `${t.o.code ? t.o.code + " " : ""}${t.o.name}${t.o.own === "missing" ? " (missing)" : ""}` : ""; } return; }
+    if (!fingers.has(e.pointerId)) { if (!fingers.size && e.pointerType === "mouse" && C) { const t = pick(e.offsetX, e.offsetY), off = !t && outside(e.offsetX, e.offsetY); canvas.style.cursor = t || off ? "pointer" : "grab"; canvas.title = off ? "Back to the drawer" : t ? `${t.o.code ? t.o.code + " " : ""}${t.o.name}${t.o.own === "missing" ? " (missing)" : ""}` : ""; } return; }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch) { if (fingers.size < 2) return; const p = spread(), w = canvas.clientWidth, h = canvas.clientHeight; // two fingers zoom and slide together
       zoomBy(p.d / pinch.d, pinch.x, pinch.y, true); zoomTo(goal.k, goal.x + (p.x - pinch.x) / w * 2, goal.y - (p.y - pinch.y) / h * 2, true); pinch = p; return; }
@@ -2040,14 +2056,13 @@ const D3 = (() => {
   }, { passive: false });
   document.getElementById("dIn").onclick = () => zoomMid(1.6); document.getElementById("dOut").onclick = () => zoomMid(1 / 1.6);
   canvas.addEventListener("click", e => {
-    if (dragged || M.open < 1 || !C) return; const t = pick(e.offsetX, e.offsetY); if (!t) return; picked = t;
+    if (dragged || M.open < 1 || !C) return; const t = pick(e.offsetX, e.offsetY); if (!t) { if (outside(e.offsetX, e.offsetY)) look("all"); return; } picked = t;
     if (t.k === "sketch") openDialog(t.o); else if (t.k === "acrea") openAcrea(t.o); else openPaint(t.o);
   });
-  canvas.addEventListener("keydown", e => { if (e.key === "Escape" && alone()) { look("all"); return; } const d = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key];
+  canvas.addEventListener("keydown", e => { const d = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key];
     if (["+", "=", "-", "_", "0"].includes(e.key) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (e.key === "0") zoomTo(1, 0, 0); else zoomMid("+=".includes(e.key) ? 1.4 : 1 / 1.4); return; }
     if (!d) return; e.preventDefault(); if (goal.k > 1.01 && !e.shiftKey) { zoomTo(goal.k, goal.x - d[0] * 3, goal.y - d[1] * 3); return; }
     const wide = turned(); M.yaw = clamp(M.yaw + d[0], -wide, wide); M.pitch = clamp(M.pitch + d[1], -.6, .29); draw(); });
-  document.getElementById("dViews").onclick = e => { const b = e.target.closest("button"); if (b) look(b.dataset.view); };
   // While one is in full view its place in the drawer is empty
   const spot = id => active() && C && (picked && picked.o.id === id && items.find(t => t.k === picked.k && t.i === picked.i && t.o.id === id) || items.find(t => t.o.id === id));
   function lift(id) { const t = id && spot(id) || null; if (t === out) return; out = t; if (active()) { fill(); draw(); } }
@@ -2058,13 +2073,12 @@ const D3 = (() => {
   }
   new ResizeObserver(() => { if (!frame) draw(); }).observe(canvas);
   setup();
-  return { sync, open, draw, lift, rect, look, get alone() { return alone(); }, project, get items() { return items; }, middle, get webgl() { return !!gl; } };
+  return { sync, open, draw, lift, rect, look, get alone() { return alone(); }, get begun() { return begun; }, project, get items() { return items; }, middle, get webgl() { return !!gl; } };
 })();
 
 /* ---------- Events ---------- */
 document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
-document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (!s) return; const kind = { markers: "sketch", acrea: "acrea", vallejo: "vallejo" }[s.dataset.tab];
-  if (currentTab === "drawer" && kind && D3.webgl) D3.look(D3.alone === kind ? "all" : kind); else showTab(s.dataset.tab); }; // with the drawer open, a tile brings out that rack
+document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (s) showTab(currentTab === "drawer" && D3.alone && D3.alone === KIND_OF[s.dataset.tab] ? "drawer" : s.dataset.tab); }; // a second tap puts the rack back
 document.getElementById("chips").onclick = e => { const b = e.target.closest("button"); if (!b) return;
   filter.status = filter.status === b.dataset.status ? "" : b.dataset.status; render(); };
 document.getElementById("search").oninput = e => { filter.q = e.target.value; render(); };
@@ -2073,6 +2087,13 @@ document.getElementById("setFilter").onchange = e => { filter.set = e.target.val
 document.getElementById("rangeFilter").onchange = e => { filter.range = e.target.value; render(); };
 document.getElementById("addBtn").onclick = () => openDialog(null);
 document.querySelectorAll("#topbar .tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.querySelectorAll(".to-3d").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.getElementById("dList").onclick = () => showTab(D3.alone === "sketch" ? "markers" : D3.alone, true);
+// The whole drawer is home and has no tab: the title, the empty page around things, or Escape all go back to it
+const home = () => { if (D3.webgl && (currentTab !== "drawer" || D3.alone)) showTab("drawer"); };
+document.getElementById("home").onclick = () => { home(); scrollTo(0, 0); };
+document.addEventListener("click", e => { if (e.target.matches("html, body, .wrap, #drawerView, .d-bar")) home(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && currentTab === "drawer" && !document.querySelector("dialog[open]") && !e.target.matches("input, select")) home(); });
 // Sticky bar: show a bottom border once it's pinned; shorter search hint on phones.
 const topbar = document.getElementById("topbar");
 addEventListener("scroll", () => topbar.classList.toggle("stuck", topbar.getBoundingClientRect().top <= 0 && scrollY > 0), { passive: true });
@@ -2083,7 +2104,9 @@ const setHint = () => document.getElementById("search").placeholder = document.g
   : document.getElementById("topbar").classList.contains("vallejo") ? (narrow.matches ? "Search Vallejo" : "Search Vallejo code or name (e.g. 72.021, brown)")
   : narrow.matches ? "Search Sketch" : "Search Sketch code or name (e.g. N4, blue)";
 narrow.addEventListener("change", () => { setHint(); render(); }); setHint();
-function showTab(t) {
+// Sketch, Acrea and Vallejo open that collection's rack in the 3D drawer. With list, or without WebGL, they open its list.
+function showTab(t, list = false) {
+  const kind = D3.webgl && !list && KIND_OF[t], here = currentTab === "drawer" && D3.begun; if (kind) t = "drawer";
   currentTab = t;
   document.querySelectorAll(".stat").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
   document.querySelectorAll("#topbar .tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
@@ -2096,7 +2119,9 @@ function showTab(t) {
   document.getElementById("topbar").classList.toggle("acrea", t === "acrea");
   document.getElementById("topbar").classList.toggle("vallejo", t === "vallejo");
   document.getElementById("topbar").classList.toggle("drawer", t === "drawer");
-  setHint(); if (t === "drawer") D3.open();
+  setHint(); if (t !== "drawer") return;
+  if (here) D3.look(kind || "all"); else D3.open(kind || "all");
+  const hid = document.getElementById("topbar").getBoundingClientRect().bottom - document.getElementById("dCanvas").getBoundingClientRect().top; if (hid > 0) scrollBy(0, -hid); // not left behind the sticky bar
 }
 document.getElementById("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify({ app: "swatch-drawer", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
@@ -2228,7 +2253,7 @@ function toast(msg) { const t = document.getElementById("toast"); t.textContent 
 [["lgBrush","brush"],["lgChisel","chisel"],["lgFine","fine"]]
   .forEach(([id, k]) => document.getElementById(id).innerHTML = ICONS[k]);
 render();
-if (D3.webgl) showTab("drawer"); else { document.querySelector('.tabs [data-tab="drawer"]').remove(); showTab("markers"); }
+if (D3.webgl) showTab("drawer"); else { document.querySelectorAll(".to-3d").forEach(b => b.remove()); document.getElementById("home").disabled = true; showTab("markers"); }
 pull();
 </script>
 </body>
