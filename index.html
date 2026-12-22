@@ -54,7 +54,9 @@
     border-bottom: 1px solid transparent; }
   .topbar.stuck { border-bottom-color: var(--line); }
   .topbar.shop .filters { display: none; }
-  .topbar.acrea .filters select { display: none; }
+  .topbar.acrea .filters select, .topbar.vallejo .filters select { display: none; }
+  .topbar .filters #rangeFilter { display: none; }
+  .topbar.vallejo .filters #rangeFilter { display: block; }
   .tabs { display: flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 999px; width: fit-content; }
   .tabs button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); white-space: nowrap; }
   .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
@@ -94,6 +96,21 @@
   .cap .name { font-size: 10px; line-height: 1.15; opacity: .85; margin-top: 2px; max-height: 2.3em; overflow: hidden; }
   .cap.acrea { aspect-ratio: 1; border-radius: 50%; max-width: 112px; padding: 0 10%; } /* acrea caps are round */
   .cap.acrea .code { font-size: 14px; font-weight: 600; line-height: 1.15; padding: 0 4px; }
+  /* Vallejo paints are dropper bottles: black nozzle, a ring in the range's color (red Game, white Model), then the paint */
+  .bottle { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 92px; transition: transform .14s ease; }
+  .bottle .nozzle { width: 38%; height: 26px; background: #26262a; clip-path: polygon(36% 0, 64% 0, 74% 46%, 100% 54%, 100% 100%, 0 100%, 0 54%, 26% 46%); }
+  [data-theme="dark"] .bottle .nozzle { background: #4b4b51; }
+  .bottle .cap.low { padding-bottom: 8px; } /* keeps the code above the ink line */
+  .bottle .ring { width: 44%; height: 6px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.14); }
+  .bottle .ring.game { background: #d8232f; }
+  .bottle .cap { aspect-ratio: 92 / 104; border-radius: 20px 20px 10px 10px; max-width: none; padding: 0 6%; margin-top: 1px; }
+  .bottle .cap .code { font-size: 16px; }
+  .bottle .cap .name { font-size: 11px; max-height: 3.5em; }
+  .bottle.missing { opacity: .38; }
+  .bottle.missing .cap { outline: 2px dashed var(--muted); outline-offset: 3px; box-shadow: none; }
+  .card:hover .bottle, .card:focus-visible .bottle { transform: translateY(-3px) scale(1.03); }
+  .card:hover .bottle .cap, .card:focus-visible .bottle .cap { transform: none; }
+  #vallejoGrid .grid { row-gap: 20px; }
   .cap.metal::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: linear-gradient(125deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.4) 100%); }
   .cap .qty { position: absolute; bottom: 6%; font-size: 10px; font-weight: 600; opacity: .8; }
@@ -176,11 +193,12 @@
     .stats { grid-template-columns: repeat(2, 1fr); }
     .topbar { padding: 8px 12px; margin: 0 -12px 12px; gap: 6px; }
     .tabs { width: 100%; padding: 3px; }
-    .tabs button { flex: 1; padding: 6px 10px; }
+    .tabs button { flex: 1 1 auto; padding: 6px 6px; font-size: 14px; }
     .filters { flex-basis: 100%; gap: 6px; }
     .filters input[type=search], .filters select { height: 36px; font-size: 16px; padding: 0 8px; }  /* 16px stops iOS zoom on focus */
     .filters input[type=search] { min-width: 0; }
     .filters select { flex: 0 0 26%; }
+    .filters #rangeFilter { flex-basis: 36%; }
     .wrap { padding: 14px 12px 80px; }
     header { margin-bottom: 12px; }
     #grid { margin-top: 18px; }
@@ -203,12 +221,14 @@
     <div class="tabs" role="tablist">
       <button class="on" data-tab="markers">Markers</button>
       <button data-tab="acrea">Acrea</button>
+      <button data-tab="vallejo">Vallejo</button>
       <button data-tab="shop">Shopping list</button>
     </div>
     <div class="filters">
       <input type="search" id="search" placeholder="Search code or name (e.g. N4, blue)">
       <select id="familyFilter" aria-label="Family"><option value="">All families</option></select>
       <select id="setFilter" aria-label="Set"><option value="">All sets</option></select>
+      <select id="rangeFilter" aria-label="Vallejo range"><option value="">All ranges</option></select>
     </div>
   </div>
 
@@ -230,6 +250,11 @@
   <section id="acreaView" hidden>
     <p class="note" style="margin-top:0">Copic acrea paint markers, all 48 colors from copic.jp. Metallics have a sheen. Tap one to mark it missing, drying or dry.</p>
     <div id="acreaGrid"></div>
+  </section>
+
+  <section id="vallejoView" hidden>
+    <p class="note" style="margin-top:0">Vallejo paints and mediums. A red ring is Game Color and a white ring is Model Color or a medium. Metallics have a sheen. Tap one to mark it low, empty or missing.</p>
+    <div id="vallejoGrid"></div>
   </section>
 
   <section id="shopView" hidden>
@@ -281,6 +306,25 @@
       <span></span>
       <div style="display:flex;gap:8px">
         <button type="button" class="btn" id="aCancel">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="vdlg">
+  <form method="dialog" id="vForm">
+    <div class="dlg-swatch" id="vSwatch"><b id="vTitle"></b>
+      <button type="button" class="dlg-x" id="vCloseX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="field"><label>In collection</label><div class="seg" data-field="vown"></div></div>
+      <div class="field"><label>Paint</label><div class="seg" data-field="vink"></div></div>
+      <div class="field"><label>Notes</label><textarea id="vNotes" placeholder="Optional"></textarea></div>
+    </div>
+    <div class="dlg-actions">
+      <span></span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn" id="vCancel">Cancel</button>
         <button type="submit" class="btn primary">Save</button>
       </div>
     </div>
@@ -420,13 +464,38 @@ const ACREA_SEED = ACREA_DATA.map(([name, hex, metal]) => ({ id: "acrea:" + name
   metallic: !!metal, own: "have", ink: "ok", notes: "" }));
 const AKEY = "copic-inventory-v1-acrea"; // separate list, so the Sketch data and its migrations are untouched
 
+/* ---------- Vallejo paints: the bottles Ray owns, codes and names read from the labels (Dec 2026).
+   Hex values are the approximate colors listed on scalemates.com, except 70.950, 72.054 and the mediums, which are estimates.
+   To add a bottle, add a row here: loadVallejo() merges new rows into saved data, so no migration is needed. 1 = metallic. ---------- */
+const VALLEJO_DATA = {
+  "Game Color": [
+    ["72.006","Sun Yellow","#FEE300"],["72.008","Orange Fire","#F15403"],["72.020","Imperial Blue","#1C2343"],["72.021","Magic Blue","#006EB5"],
+    ["72.028","Dark Green","#18542D"],["72.030","Goblin Green","#276D2F"],["72.036","Bronze Brown","#B16921"],["72.040","Leather Brown","#80622E"],
+    ["72.043","Beasty Brown","#584732"],["72.049","Stonewall Grey","#9F9F9F"],["72.052","Silver","#949D9D",1],["72.054","Dark Gunmetal","#4A4A4B",1],
+    ["72.076","Alien Purple","#7161A8"],["72.114","Lustful Purple","#B385BA"],["72.118","Sunrise Blue","#82C4E8"],["72.121","Ghost Green","#84C18D"]
+  ],
+  "Model Color": [
+    ["70.801","Brass","#8F6C36",1],["70.835","Salmon Rose","#F4A288"],["70.845","Sunny Skintone","#EFAD6E"],["70.847","Dark Sand","#C9AC82"],
+    ["70.863","Gunmetal Grey","#A09F9F",1],["70.872","Chocolate Brown","#514A40"],["70.927","Dark Flesh","#D29866"],["70.950","Black","#1E1E20"],
+    ["70.981","Orange Brown","#B56D42"],["70.996","Gold","#C7AA5A",1],["70.998","Bronze","#534F3D",1]
+  ],
+  "Mediums": [
+    ["70.400","Plastic Putty","#F1EFE8"],["70.510","Gloss Varnish","#EDF1F3"],["70.523","Liquid Mask","#BFE3DC"],["70.596","Glaze Medium","#F4F4F0"]
+  ]
+};
+const VALLEJO_SEED = Object.entries(VALLEJO_DATA).flatMap(([range, rows]) => rows.map(([code, name, hex, metal]) => ({ id: "vallejo:" + code,
+  code, name, range, hex, metallic: !!metal, own: "have", ink: "ok", notes: "" })));
+const VKEY = "copic-inventory-v1-vallejo";
+
 const OPTIONS = {
   own:    [["have","Have it"],["missing","Missing"]],
   ink:   [["ok","Good"],["low","Low"],["dry","Dry"]],
   brush:  [["ok","Good"],["worn","Frayed"],["broken","Busted"]],
   chisel: [["chisel","Chisel"],["worn","Chisel (worn)"],["fine","Fine nib"]],
   aown:   [["have","Have it"],["missing","Missing"]],
-  aink:   [["ok","Good"],["low","Drying"],["dry","Dry"]]
+  aink:   [["ok","Good"],["low","Drying"],["dry","Dry"]],
+  vown:   [["have","Have it"],["missing","Missing"]],
+  vink:   [["ok","Good"],["low","Low"],["dry","Empty"]]
 };
 const PRICES = { ink: 5.39, superBrush: 5.83, fine: 5.95 }; // per 12ml bottle / per 3-pack — Dec 2026
 // Jerry's Artarama product pages (Dec 2026). Codes not listed here fall back to a Jerry's search.
@@ -468,7 +537,8 @@ const KEY = "copic-inventory-v1";
 /* ---------- State ---------- */
 let markers = load();
 let acrea = loadAcrea();
-let filter = { q: "", family: "", set: "", status: "" };
+let vallejo = loadVallejo();
+let filter = { q: "", family: "", set: "", status: "", range: "" };
 let editing = null;
 
 function load() {
@@ -513,6 +583,17 @@ function loadAcrea() {
   return structuredClone(ACREA_SEED);
 }
 function saveAcrea() { try { localStorage.setItem(AKEY, JSON.stringify(acrea)); } catch (e) {} pushSoon(); }
+// Saved status wins; code, name and color always come from the seed, and seed rows the saved copy lacks are added.
+function mergeVallejo(saved) {
+  const known = new Set(VALLEJO_SEED.map(v => v.id));
+  return VALLEJO_SEED.map(v => { const s = saved.find(x => x.id === v.id) || {}; return { ...v, own: s.own || v.own, ink: s.ink || v.ink, notes: s.notes || "" }; })
+    .concat(saved.filter(x => x && x.id && !known.has(x.id)));
+}
+function loadVallejo() {
+  try { const s = JSON.parse(localStorage.getItem(VKEY)); if (Array.isArray(s)) return mergeVallejo(s); } catch (e) {}
+  return structuredClone(VALLEJO_SEED);
+}
+function saveVallejo() { try { localStorage.setItem(VKEY, JSON.stringify(vallejo)); } catch (e) {} pushSoon(); }
 const acreaNeedsReplacing = a => a.own === "missing" || a.ink !== "ok"; // acrea can't be refilled
 function save() { try { localStorage.setItem(KEY, JSON.stringify(markers)); } catch (e) {} pushSoon(); }
 
@@ -564,9 +645,11 @@ function render() {
   const owned = markers.filter(m => !isMissing(m)), missing = markers.length - owned.length;
   const total = owned.reduce((s, m) => s + (m.qty || 1), 0);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const missingPaints = vallejo.filter(v => v.own === "missing").length;
   const missingAll = missing + acrea.filter(a => a.own === "missing").length;
-  document.getElementById("subtitle").textContent = `You have ${markers.length} Sketch and ${plural(acrea.length, "acrea marker", "acrea markers")}.` +
-    (missingAll ? ` ${plural(missingAll, "marker is", "markers are")} missing.` : "");
+  document.getElementById("subtitle").textContent = `You have ${markers.length} Sketch and ${plural(acrea.length, "acrea marker", "acrea markers")}, plus ${plural(vallejo.length, "Vallejo bottle", "Vallejo bottles")}.` +
+    (missingAll ? ` ${plural(missingAll, "marker is", "markers are")} missing.` : "") +
+    (missingPaints ? ` ${plural(missingPaints, "bottle is", "bottles are")} missing.` : "");
 
   const counts = {
     all: markers.length,
@@ -602,6 +685,7 @@ function render() {
   ).sort(wheelCmp);
 
   renderAcrea(q);
+  renderVallejo(q);
   const grid = document.getElementById("grid");
   if (!shown.length) { grid.innerHTML = `<div class="empty">No markers match.</div>`; renderShop(); return; }
   // One continuous grid in color-wheel order, with no family headings (Ray's preference)
@@ -657,6 +741,25 @@ function renderAcrea(q) {
   document.getElementById("acreaGrid").innerHTML = shown.length ? `<div class="grid">${shown.map(acreaCard).join("")}</div>` : `<div class="empty">No acrea colors match.</div>`;
 }
 
+function vallejoCard(v) {
+  const miss = v.own === "missing", level = miss ? "" : v.ink === "low" ? " low" : v.ink === "dry" ? " dry" : "";
+  return `<button class="card" data-id="${esc(v.id)}" title="Vallejo ${esc(v.range)} ${esc(v.code)} ${esc(v.name)}${miss ? " (missing)" : level === " low" ? " (low)" : level ? " (empty)" : ""}">
+    <div class="bottle${miss ? " missing" : ""}"><i class="nozzle"></i><i class="ring${v.range === "Game Color" ? " game" : ""}"></i>
+      <div class="cap${v.metallic ? " metal" : ""}${level}" style="background:${esc(v.hex)};color:${miss ? readable(v.hex) : fadedFg(v.hex, v.ink)}">
+        <span class="code">${esc(v.code)}</span><span class="name"${level === " low" ? ` style="color:${readable(v.hex)}"` : ""}>${esc(v.name)}</span>
+      </div></div>
+  </button>`;
+}
+function renderVallejo(q) {
+  document.getElementById("rangeFilter").innerHTML = `<option value="">${narrow.matches ? "Range" : "All ranges"}</option>` +
+    [...new Set(vallejo.map(v => v.range))].map(n => `<option value="${esc(n)}" ${n === filter.range ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const shown = vallejo.filter(v => (!filter.range || v.range === filter.range) &&
+      (!q || v.code.includes(q) || v.code.replace(".", "").includes(q) || v.name.toLowerCase().includes(q) || v.range.toLowerCase().includes(q) || (v.metallic && "metallic".includes(q))))
+    .sort((a, b) => { const ka = wheelKey(a), kb = wheelKey(b); // color-wheel order, with putty, varnish and mediums at the end
+      return (a.range === "Mediums") - (b.range === "Mediums") || ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || a.code.localeCompare(b.code); });
+  document.getElementById("vallejoGrid").innerHTML = shown.length ? `<div class="grid">${shown.map(vallejoCard).join("")}</div>` : `<div class="empty">No Vallejo paints match.</div>`;
+}
+
 function renderShop() {
   const inkList = markers.filter(needsInk).sort(cmp);
   const brushCount = markers.filter(m => needsBrush(m) && m.type !== "Classic").length;
@@ -666,10 +769,11 @@ function renderShop() {
   const missingList = markers.filter(isMissing).sort(cmp);
   const chiselList = markers.filter(m => !isMissing(m) && m.chisel === "worn" && m.type !== "Classic").sort(cmp);
   const acreaList = acrea.filter(acreaNeedsReplacing);
+  const vallejoList = vallejo.filter(v => v.own === "missing" || v.ink !== "ok").sort((a, b) => a.code.localeCompare(b.code));
   const el = document.getElementById("shop");
 
-  if (!inkList.length && !brushCount && !missingList.length && !chiselList.length && !fineWanted && !acreaList.length) {
-    el.innerHTML = `<div class="empty">Nothing to buy. Tap a marker and mark its ink or brush nib to build your list.</div>`;
+  if (!inkList.length && !brushCount && !missingList.length && !chiselList.length && !fineWanted && !acreaList.length && !vallejoList.length) {
+    el.innerHTML = `<div class="empty">Nothing to buy. Tap a marker or paint and mark what it needs to build your list.</div>`;
     return;
   }
   let html = "";
@@ -685,6 +789,13 @@ function renderShop() {
       acreaList.map(a => `<div class="row"><div class="sw" style="background:${esc(a.hex)}"></div>
         <div class="what"><b>${esc(a.name)}</b><span>Copic acrea${a.metallic ? " metallic" : ""} · ${a.own === "missing" ? "Missing" : a.ink === "dry" ? "Dry" : "Drying"}</span></div>
         <a href="${jerrys("Copic acrea " + a.name)}" target="_blank" rel="noopener">Buy ↗</a>
+        <span class="price">—</span></div>`).join("") + `</div>`;
+  }
+  if (vallejoList.length) {
+    html += `<h3 class="section-title">Replace Vallejo paints</h3><div class="list">` +
+      vallejoList.map(v => `<div class="row"><div class="sw" style="background:${esc(v.hex)}"></div>
+        <div class="what"><b>${esc(v.code)} ${esc(v.name)}</b><span>Vallejo ${esc(v.range)} · ${v.own === "missing" ? "Missing" : v.ink === "dry" ? "Empty" : "Low"}</span></div>
+        <a href="https://www.amazon.com/s?k=${encodeURIComponent(`Vallejo ${v.range === "Mediums" ? "" : v.range + " "}${v.code} ${v.name}`)}" target="_blank" rel="noopener">Buy ↗</a>
         <span class="price">—</span></div>`).join("") + `</div>`;
   }
   if (inkList.length) {
@@ -714,7 +825,8 @@ function renderShop() {
   }
   html += (inkCost + brushCost ? `<div class="list" style="margin-top:14px"><div class="total"><span>Estimated total</span><span>${money(inkCost + brushCost)}</span></div></div>` : "") + `
     <p class="note">Prices are Jerry's Artarama, Dec 2026, before shipping. Ink ships UPS ground with a one-time hazmat fee, so order everything at once.
-    ${missingList.length || chiselList.length || acreaList.length ? `Items priced "—" aren't in the total; check the price at Jerry's.` : ""}
+    ${missingList.length || chiselList.length || acreaList.length || vallejoList.length ? `Items priced "—" aren't in the total; check the price at the store.` : ""}
+    ${vallejoList.length ? `Vallejo links search Amazon.` : ""}
     ${fineWanted ? `Fine nibs aren't in the total either.` : ""}</p>
     <button class="btn" id="copyList">Copy list</button>`;
   el.innerHTML = html;
@@ -722,6 +834,7 @@ function renderShop() {
     const lines = [];
     if (missingList.length) lines.push("Copic markers to replace: " + missingList.map(m => m.code).join(", "));
     if (acreaList.length) lines.push("Copic acrea markers to replace: " + acreaList.map(a => a.name).join(", "));
+    if (vallejoList.length) lines.push("Vallejo paints: " + vallejoList.map(v => `${v.code} ${v.name}`).join(", "));
     if (inkList.length) lines.push("Copic Various Ink (12ml): " + inkList.map(m => m.code).join(", "));
     if (brushCount) lines.push(`Copic Super Brush nibs: ${brushPacks} × 3-pack`);
     if (chiselList.length) lines.push("Copic Medium Broad nibs (10-pack) for: " + chiselList.map(m => m.code).join(", "));
@@ -826,6 +939,31 @@ document.getElementById("aForm").onsubmit = e => {
   saveAcrea(); adlg.close(); render(); toast(`Saved ${a.name}`);
 };
 
+/* ---------- Vallejo dialog ---------- */
+const vdlg = document.getElementById("vdlg");
+let vEditing = null;
+document.getElementById("vallejoGrid").onclick = e => {
+  const c = e.target.closest(".card"); if (!c) return;
+  const v = vallejo.find(x => x.id === c.dataset.id); vEditing = v.id;
+  const sw = document.getElementById("vSwatch");
+  sw.style.background = v.hex; sw.style.color = readable(v.hex);
+  document.getElementById("vTitle").textContent = `${v.code} ${v.name}`;
+  document.getElementById("vNotes").value = v.notes || "";
+  Object.assign(segState, { vown: v.own, vink: v.ink });
+  buildSegs(); vdlg.showModal();
+};
+document.getElementById("vCancel").onclick = () => vdlg.close();
+document.getElementById("vCloseX").onclick = () => vdlg.close();
+let vDownOnBackdrop = false;
+vdlg.addEventListener("pointerdown", e => { vDownOnBackdrop = e.target === vdlg; });
+vdlg.addEventListener("click", e => { if (e.target === vdlg && vDownOnBackdrop) vdlg.close(); vDownOnBackdrop = false; });
+document.getElementById("vForm").onsubmit = e => {
+  e.preventDefault();
+  const v = vallejo.find(x => x.id === vEditing); if (!v) return;
+  Object.assign(v, { own: segState.vown, ink: segState.vink, notes: document.getElementById("vNotes").value.trim() });
+  saveVallejo(); vdlg.close(); render(); toast(`Saved ${v.name}`);
+};
+
 /* ---------- Events ---------- */
 document.getElementById("grid").onclick = e => { const c = e.target.closest(".card"); if (c) openDialog(markers.find(m => m.id === c.dataset.id)); };
 document.getElementById("stats").onclick = e => { const s = e.target.closest(".stat"); if (!s) return;
@@ -833,6 +971,7 @@ document.getElementById("stats").onclick = e => { const s = e.target.closest(".s
 document.getElementById("search").oninput = e => { filter.q = e.target.value; render(); };
 document.getElementById("familyFilter").onchange = e => { filter.family = e.target.value; render(); };
 document.getElementById("setFilter").onchange = e => { filter.set = e.target.value; render(); };
+document.getElementById("rangeFilter").onchange = e => { filter.range = e.target.value; render(); };
 document.getElementById("addBtn").onclick = () => openDialog(null);
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 // Sticky bar: show a bottom border once it's pinned; shorter search hint on phones.
@@ -841,19 +980,22 @@ addEventListener("scroll", () => topbar.classList.toggle("stuck", topbar.getBoun
 const narrow = matchMedia("(max-width: 600px)");
 const setHint = () => document.getElementById("search").placeholder = document.getElementById("topbar").classList.contains("acrea")
   ? (narrow.matches ? "Search acrea" : "Search acrea colors (e.g. pink, metallic)")
+  : document.getElementById("topbar").classList.contains("vallejo") ? (narrow.matches ? "Search Vallejo" : "Search Vallejo code or name (e.g. 72.021, brown)")
   : narrow.matches ? "Search code or name" : "Search code or name (e.g. N4, blue)";
 narrow.addEventListener("change", () => { setHint(); render(); }); setHint();
 function showTab(t) {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   document.getElementById("markersView").hidden = t !== "markers";
   document.getElementById("acreaView").hidden = t !== "acrea";
+  document.getElementById("vallejoView").hidden = t !== "vallejo";
   document.getElementById("shopView").hidden = t !== "shop";
   document.getElementById("topbar").classList.toggle("shop", t === "shop");
   document.getElementById("topbar").classList.toggle("acrea", t === "acrea");
+  document.getElementById("topbar").classList.toggle("vallejo", t === "vallejo");
   setHint();
 }
 document.getElementById("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: "copic-inventory", version: 1, exported: new Date().toISOString(), markers, acrea }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ app: "copic-inventory", version: 1, exported: new Date().toISOString(), markers, acrea, vallejo }, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = `copic-inventory-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
 };
@@ -863,18 +1005,20 @@ document.getElementById("importFile").onchange = async e => {
   try { const d = JSON.parse(await f.text()); const list = Array.isArray(d) ? d : d.markers;
     if (!Array.isArray(list)) throw 0; markers = list; save();
     if (Array.isArray(d.acrea)) { acrea = d.acrea; saveAcrea(); }
-    render(); toast(`Imported ${list.length} colors` + (Array.isArray(d.acrea) ? ` and ${d.acrea.length} acrea` : ""));
+    if (Array.isArray(d.vallejo)) { vallejo = mergeVallejo(d.vallejo); saveVallejo(); }
+    render(); toast(`Imported ${list.length} colors` + (Array.isArray(d.acrea) ? ` and ${d.acrea.length} acrea` : "") + (Array.isArray(d.vallejo) ? ` and ${d.vallejo.length} Vallejo` : ""));
   } catch (err) { toast("That file isn't a Copic Inventory export"); }
   e.target.value = "";
 };
 
 /* ---------- Cloud sync (Supabase, same project and account as Ray's rss-reader) ----------
-   One row per user in public.copic_inventory { markers, acrea }. RLS limits it to the signed-in user.
+   One row per user in public.copic_inventory { markers, acrea, vallejo }. RLS limits it to the signed-in user.
    The cloud copy wins when the app opens or comes back to the front; every save pushes it up. */
 const SB = "https://wanmrygwqwolrjexymps.supabase.co";
 const SB_KEY = "sb_publishable_eIBhFpIVe1zWPhhN3KBs5g_IGGmh9D6";
 const AUTH_KEY = KEY + "-auth";
 let auth = null; try { auth = JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) {}
+let cloudVallejo = localStorage.getItem(VKEY + "-cloud") === "1"; // set once a pull shows the table has the vallejo column; until then paints stay on this device
 let pushTimer = null, syncState = auth ? "ok" : "off";
 const CLOUD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z"/></svg>`;
 const CLOUD_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z"/><path d="M3 3l18 18"/></svg>`;
@@ -908,7 +1052,7 @@ async function token() {
 }
 async function rest(method, body) {
   const t = await token(); if (!t) return null;
-  const r = await fetch(`${SB}/rest/v1/copic_inventory` + (method === "GET" ? "?select=markers,acrea,updated_at" : ""), { method,
+  const r = await fetch(`${SB}/rest/v1/copic_inventory` + (method === "GET" ? "?select=*" : ""), { method,
     headers: { apikey: SB_KEY, Authorization: `Bearer ${t}`, "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates,return=minimal" }, body: body && JSON.stringify(body) });
   if (!r.ok) throw new Error(`Sync failed (${r.status})`);
@@ -917,7 +1061,7 @@ async function rest(method, body) {
 async function push() {
   clearTimeout(pushTimer); pushTimer = null;
   if (!auth) return;
-  try { await rest("POST", { markers, acrea, updated_at: new Date().toISOString() }); setSync("ok"); }
+  try { await rest("POST", { markers, acrea, ...(cloudVallejo && { vallejo }), updated_at: new Date().toISOString() }); setSync("ok"); }
   catch (e) { setSync("err"); }
 }
 function pushSoon() { if (!auth) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, 500); }
@@ -929,6 +1073,9 @@ async function pull() {
     const row = rows[0];
     if (Array.isArray(row.markers) && row.markers.length) { markers = row.markers; localStorage.setItem(KEY, JSON.stringify(markers)); }
     if (Array.isArray(row.acrea) && row.acrea.length) { acrea = row.acrea; localStorage.setItem(AKEY, JSON.stringify(acrea)); }
+    cloudVallejo = "vallejo" in row; localStorage.setItem(VKEY + "-cloud", cloudVallejo ? "1" : "0");
+    if (Array.isArray(row.vallejo) && row.vallejo.length) { vallejo = mergeVallejo(row.vallejo); localStorage.setItem(VKEY, JSON.stringify(vallejo)); }
+    else if (cloudVallejo) pushSoon(); // the column is still empty: upload this device's copy
     setSync("ok"); render();
   } catch (e) { setSync("err"); }
 }
