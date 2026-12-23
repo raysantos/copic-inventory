@@ -63,21 +63,27 @@
   /* Sticky bar: tabs + search/filters stay on screen while the grid scrolls */
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
     margin: 0 -16px 14px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
-    background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    background: var(--bg);
     border-bottom: 1px solid transparent; }
   .topbar.stuck { border-bottom-color: var(--line); }
   .topbar.shop .filters { display: none; }
   .topbar.drawer .filters select, .topbar.acrea .filters select, .topbar.vallejo .filters select { display: none; }
   .topbar .filters #rangeFilter { display: none; }
   .topbar.vallejo .filters #rangeFilter { display: block; }
-  /* The 3D drawer */
-  #dCanvas { display: block; width: 100%; aspect-ratio: 1.28; max-height: max(500px, calc(100vh - 385px)); touch-action: pan-y; cursor: grab; outline: 0; border-radius: 14px;
-    -webkit-tap-highlight-color: transparent; -webkit-mask-image: linear-gradient(transparent, #000 7%); mask-image: linear-gradient(transparent, #000 7%); }
-  #dCanvas.zoomed { touch-action: none; }
+  /* The 3D drawer runs edge to edge and down to the bottom of the window (--top is where it starts), with its buttons floating on it */
+  html { overflow-x: clip; }
+  .wrap:has(> #drawerView:not([hidden])) { padding-bottom: 0; }
+  .topbar { box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -1px); }
+  #drawerView { position: relative; margin-inline: calc(50% - 50vw); }
+  #dCanvas { display: block; width: 100%; height: max(440px, calc(100vh - var(--top, 315px))); height: max(440px, calc(100lvh - var(--top, 315px))); touch-action: pan-y; cursor: grab; outline: 0;
+    -webkit-tap-highlight-color: transparent; -webkit-mask-image: linear-gradient(transparent, #000 28px); mask-image: linear-gradient(transparent, #000 28px); }
+  #dCanvas.zoomed { touch-action: none; } #dCanvas.zoomed + .d-bar .note { display: none; }
   .d-zoom { display: flex; gap: 6px; } .d-zoom button:disabled { opacity: .4; cursor: default; }
   .turning #dCanvas, #dCanvas:active { cursor: grabbing; }
-  html.keys #dCanvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .d-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; margin-top: 10px; }
+  html.keys #dCanvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .d-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; position: absolute; left: 12px; right: 12px; bottom: calc(100lvh - 100svh + 14px + env(safe-area-inset-bottom)); pointer-events: none; }
+  .d-bar button { pointer-events: auto; } .d-bar .note { order: -1; flex-basis: 100%; text-align: center; }
+  @media (min-width: 900px) { .d-bar { left: 24px; right: 24px; justify-content: flex-end; } .d-bar .note.note { flex: none; margin-right: auto; } } /* in the corners, clear of the rack */
   .d-bar .note { margin: 0; } .d-bar .note:empty { display: none; }
   .tabs { display: flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 999px; width: fit-content; }
   .tabs button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); white-space: nowrap; }
@@ -256,7 +262,6 @@
     .topbar { padding: 8px 12px; margin: 0 -12px 12px; gap: 6px; }
     .tabs { width: 100%; padding: 3px; }
     .tabs button { flex: 1 1 auto; padding: 6px 4px; font-size: 14px; }
-    #dCanvas { aspect-ratio: 1.12; }
     .filters { flex-basis: 100%; gap: 6px; }
     .filters input[type=search], .filters select { height: 36px; font-size: 16px; padding: 0 8px; }  /* 16px stops iOS zoom on focus */
     .filters input[type=search] { min-width: 0; }
@@ -1917,17 +1922,18 @@ const D3 = (() => {
   }
 
   /* Camera: looks into the open drawer from the front, as close as fits the corners of what it's showing */
-  function fit(points, yaw, pitch, aspect) {
+  function fit(points, yaw, pitch, aspect, low) { // low: how much of the height at the bottom to keep clear, for the buttons
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), r = [cy, sy, 0], d = [sy * cp, -cy * cp, sp], u = [-sp * sy, sp * cy, cp], tan = .24, tx = tan * aspect;
     const seen = points.map(p => [dot(p, r), dot(p, u), dot(p, d)]); let X = 0, Y = 0, far = 0;
-    for (let i = 0; i < 12; i++) { far = Math.max(...seen.map(([x, y, z]) => Math.max(Math.abs(x - X) / tx, Math.abs(y - Y) / tan) * 1.03 + z));
-      const a = seen.map(([x, , z]) => (x - X) / (far - z)), b = seen.map(([, y, z]) => (y - Y) / (far - z)); X += (Math.max(...a) + Math.min(...a)) / 2 * far * .8; Y += (Math.max(...b) + Math.min(...b)) / 2 * far * .8; }
+    for (let i = 0; i < 12; i++) { far = Math.max(...seen.map(([x, y, z]) => Math.max(Math.abs(x - X) / tx, (y - Y) / tan, (Y - y) / (tan * (1 - 2 * low))) * 1.03 + z));
+      const a = seen.map(([x, , z]) => (x - X) / (far - z)), b = seen.map(([, y, z]) => (y - Y) / (far - z)); X += (Math.max(...a) + Math.min(...a)) / 2 * far * .8; Y += ((Math.max(...b) + Math.min(...b)) / 2 - low * tan) * far * .8; }
     return { r, u, d, X, Y, far, tan, tx };
   }
   const PITCH = 73 * Math.PI / 180;
+  const bar = view.querySelector(".d-bar");
   let C = null, shadows = true;
   function place() {
-    const aspect = canvas.width / canvas.height, k = ease(cam.k), one = v => fit(VIEWS[v], M.yaw, PITCH + M.pitch, aspect), b = one(cam.to); C = b;
+    const aspect = canvas.width / canvas.height, k = ease(cam.k), over = innerWidth < 900 ? parseFloat(getComputedStyle(bar).bottom) + 42 : 0, one = v => fit(VIEWS[v], M.yaw, PITCH + M.pitch, aspect, clamp((over && over + (v === "all" ? 0 : 28)) / canvas.clientHeight, 0, .3)), b = one(cam.to); C = b;
     if (k < 1 && cam.from) { const a = one(cam.from), far = Math.exp(Math.log(a.far) * (1 - k) + Math.log(b.far) * k), t = Math.abs(a.far - b.far) > 1 ? (a.far - far) / (a.far - b.far) : k; C = { ...b, far, X: a.X + (b.X - a.X) * t, Y: a.Y + (b.Y - a.Y) * t }; }
   }
   // World point to CSS pixels in the canvas, plus pixels per mm there
@@ -1935,7 +1941,7 @@ const D3 = (() => {
   function draw() {
     if (!active() || !tex.heads) return;
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    const k = clamp(devicePixelRatio || 1, 1.5, 2.5), W = Math.round(w * k), H = Math.round(h * k); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const k = Math.min(clamp(devicePixelRatio || 1, 1.5, 2.5), Math.sqrt(7e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     place(); const near = Math.max(20, C.far - 900), end = C.far + 900, a = (end + near) / (end - near), b = -2 * end * near / (end - near), { r, u, d } = C, zx = zoom.k / C.tx, zy = zoom.k / C.tan;
     const view_ = new Float32Array([0, 1, 2].flatMap(i => [r[i] * zx - zoom.x * d[i], u[i] * zy - zoom.y * d[i], -a * d[i], -d[i]]).concat([zoom.x * C.far - C.X * zx, zoom.y * C.far - C.Y * zy, a * C.far + b, C.far]));
     // The lamp's view of the drawer
@@ -1984,7 +1990,7 @@ const D3 = (() => {
   function open(v) {
     if (!active()) return; begun = true;
     if (v === "all" || cam.to !== v) { Object.assign(cam, { from: null, to: "all", k: 1, turn: null }); Object.assign(shows, { all: 1, sketch: 1, acrea: 1, vallejo: 1 }); Object.assign(up, { sketch: 0, acrea: 0, vallejo: 0 }); M.yaw = M.pitch = 0; }
-    M.t = M.open = calm.matches || v !== "all" ? 1 : 0; sync(); look(v); run();
+    M.t = M.open = calm.matches || v !== "all" ? 1 : 0; under(); sync(); look(v); run();
   }
   /* Zoom: k is how much bigger, x and y slide the picture (in half canvases). It never slides past the picture's edge. */
   function zoomTo(k, x, y, now) {
@@ -2061,6 +2067,8 @@ const D3 = (() => {
     const [w, h] = t.k === "vallejo" ? [26.2 * s, 80 * s] : t.k === "acrea" ? [12.6 * s, 14 * s] : [15 * s, 11.4 * s]; return { left: c.left + x - w / 2, top: c.top + y - (t.k === "vallejo" ? h * .7 : h / 2), width: w, height: h };
   }
   new ResizeObserver(() => { if (!frame) draw(); }).observe(canvas);
+  const under = () => { if (!view.hidden) view.style.setProperty("--top", Math.round(view.getBoundingClientRect().top + scrollY) + "px"); }; // what's above it can change height
+  const above = new ResizeObserver(under); ["header", "#stats", "#topbar"].forEach(q => above.observe(document.querySelector(q)));
   setup();
   return { sync, open, draw, lift, rect, look, get alone() { return alone(); }, get begun() { return begun; }, project, get items() { return items; }, middle, get webgl() { return !!gl; } };
 })();
@@ -2079,7 +2087,7 @@ document.querySelectorAll("#topbar .tabs button").forEach(b => b.onclick = () =>
 // The whole drawer is home and has no tab: the title, the empty page around things, or Escape all go back to it
 const home = () => { if (D3.webgl && (currentTab !== "drawer" || D3.alone)) showTab("drawer"); };
 document.getElementById("home").onclick = () => { home(); scrollTo(0, 0); };
-document.addEventListener("click", e => { if (e.target.matches("html, body, .wrap, #drawerView, .d-bar")) home(); });
+document.addEventListener("click", e => { if (e.target.matches("html, body, .wrap, #drawerView")) home(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && currentTab === "drawer" && !document.querySelector("dialog[open]") && !e.target.matches("input, select")) home(); });
 // Sticky bar: show a bottom border once it's pinned; shorter search hint on phones.
 const topbar = document.getElementById("topbar");
